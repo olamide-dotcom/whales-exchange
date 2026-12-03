@@ -1,16 +1,14 @@
 import { useState } from 'react'
-import { Link, NavLink, Outlet } from 'react-router-dom'
+import { Link, NavLink, Outlet, useNavigate } from 'react-router-dom'
 import {
   Bell,
   ChevronDown,
-  Download,
-  Globe,
-  HelpCircle,
   Home,
   ListOrdered,
+  LogOut,
   Menu,
   Moon,
-  Search,
+  ShieldCheck,
   SunMedium,
   TrendingUp,
   UserRound,
@@ -18,6 +16,7 @@ import {
   type LucideIcon,
 } from 'lucide-react'
 import { navItems } from '../data/mockData'
+import { useAuth } from '../services/AuthContext'
 
 const iconMap: Record<string, LucideIcon> = {
   Home,
@@ -30,11 +29,26 @@ const iconMap: Record<string, LucideIcon> = {
   Wallet,
   ListOrdered,
   UserRound,
+  ShieldCheck,
 }
 
 export default function MainLayout() {
+  const { user, logout } = useAuth()
+  const navigate = useNavigate()
   const [theme, setTheme] = useState<'dark' | 'light'>('dark')
   const [mobileOpen, setMobileOpen] = useState(false)
+  const [notificationOpen, setNotificationOpen] = useState(false)
+  const [accountOpen, setAccountOpen] = useState(false)
+  const displayName = user?.email.split('@')[0] ?? 'Account'
+  const initials = displayName.slice(0, 2).toUpperCase()
+  const visibleNavItems = user?.isAdmin
+    ? [...navItems, { label: 'Admin', path: '/admin', icon: 'ShieldCheck' }]
+    : navItems
+
+  async function signOut() {
+    await logout()
+    navigate('/login', { replace: true })
+  }
 
   return (
     <div className={theme === 'dark' ? 'app-shell dark-theme' : 'app-shell light-theme'}>
@@ -58,44 +72,55 @@ export default function MainLayout() {
             </Link>
           </div>
 
-          <div className="hidden flex-1 items-center justify-center lg:flex">
-            <div className="flex w-full max-w-xl items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-slate-500 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-400">
-              <Search size={16} />
-              <input
-                className="w-full border-0 bg-transparent text-sm outline-none placeholder:text-slate-400"
-                placeholder="Search markets, pairs, wallets, NFTs"
-              />
-            </div>
-          </div>
-
           <div className="hidden items-center gap-3 md:flex">
-            <button className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200">
-              <Download size={15} />
-              Download App
-              <ChevronDown size={14} />
-            </button>
-            <button className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200">
-              <Bell size={16} />
-            </button>
-            <button className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200">
-              <HelpCircle size={16} />
-            </button>
-            <button className="inline-flex items-center gap-2 rounded-xl border border-slate-200 px-3 py-2 text-sm text-slate-700 dark:border-slate-700 dark:text-slate-200">
-              <Globe size={15} />
-              EN
-            </button>
+            <div className="relative">
+              <button
+                className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"
+                onClick={() => setNotificationOpen((prev) => !prev)}
+              >
+                <Bell size={16} />
+              </button>
+              {notificationOpen && (
+                <div className="absolute right-0 mt-3 w-80 rounded-2xl border border-slate-200 bg-white p-3 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  <div className="p-2">
+                    <p className="text-sm font-semibold text-slate-900 dark:text-white">Account updates</p>
+                    <p className="mt-2 text-xs leading-5 text-slate-600 dark:text-slate-300">
+                      {user?.isAdmin ? 'Pending deposit requests are shown in the administrator review queue.' : 'Deposit and withdrawal status is recorded in your wallet activity.'}
+                    </p>
+                    <Link to={user?.isAdmin ? '/admin' : '/wallet'} onClick={() => setNotificationOpen(false)} className="mt-3 inline-flex rounded-lg bg-amber-400 px-3 py-2 text-xs font-bold text-slate-950">
+                      {user?.isAdmin ? 'Open deposit review' : 'Open wallet activity'}
+                    </Link>
+                  </div>
+                </div>
+              )}
+            </div>
+
             <button
               className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-slate-200 text-slate-700 dark:border-slate-700 dark:text-slate-200"
               onClick={() => setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))}
             >
               {theme === 'dark' ? <SunMedium size={16} /> : <Moon size={16} />}
             </button>
-            <button className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2 text-sm font-semibold text-slate-900 shadow-sm hover:brightness-105">
-              Log In
-            </button>
-            <button className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-semibold text-slate-800 dark:border-slate-700 dark:text-slate-100">
-              Register
-            </button>
+
+            <div className="relative">
+              <button
+                className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-900"
+                onClick={() => setAccountOpen((prev) => !prev)}
+              >
+                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-yellow-600 text-xs font-black text-slate-900">{initials}</div>
+                <span className="max-w-32 truncate text-sm font-semibold text-slate-800 dark:text-slate-100">{displayName}</span>
+                <ChevronDown size={14} className="text-slate-500" />
+              </button>
+              {accountOpen && (
+                <div className="absolute right-0 mt-3 w-56 rounded-2xl border border-slate-200 bg-white p-2 shadow-xl dark:border-slate-700 dark:bg-slate-900">
+                  <Link to="/profile" className="block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">Profile</Link>
+                  <Link to="/wallet" className="block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">Wallet</Link>
+                  <Link to="/orders" className="block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">Orders</Link>
+                  <Link to="/profile/security" className="block rounded-xl px-3 py-2 text-sm text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800">Security</Link>
+                  <button onClick={signOut} className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm text-rose-600 hover:bg-rose-500/10 dark:text-rose-400"><LogOut size={15} /> Sign out</button>
+                </div>
+              )}
+            </div>
           </div>
         </div>
       </header>
@@ -110,7 +135,7 @@ export default function MainLayout() {
           </div>
 
           <nav className="space-y-2 pt-2">
-            {navItems.map((item) => {
+            {visibleNavItems.map((item) => {
               const Icon = iconMap[item.icon] ?? Home
               return (
                 <NavLink
@@ -132,11 +157,16 @@ export default function MainLayout() {
             })}
           </nav>
 
+          <div className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-slate-200 p-3 md:hidden dark:border-slate-800">
+            <span className="truncate text-xs text-slate-500 dark:text-slate-400">{user?.email}</span>
+            <button onClick={signOut} aria-label="Sign out" className="rounded-lg p-2 text-rose-500 hover:bg-rose-500/10"><LogOut size={16} /></button>
+          </div>
+
           <div className="mt-8 rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-400/10 to-yellow-500/5 p-4 dark:border-amber-400/20">
             <p className="text-xs uppercase tracking-[0.2em] text-amber-500">Demo mode</p>
-            <h3 className="mt-2 text-lg font-bold text-slate-800 dark:text-slate-100">UI-only exchange</h3>
+            <h3 className="mt-2 text-lg font-bold text-slate-800 dark:text-slate-100">Practice account</h3>
             <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              Mock market data and local interactions only.
+              Virtual balances and simulated transactions. No real assets move.
             </p>
           </div>
         </aside>

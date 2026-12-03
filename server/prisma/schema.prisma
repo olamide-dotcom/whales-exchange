@@ -1,0 +1,593 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                 String          @id @default(uuid())
+  email              String          @unique
+  phone              String?
+  passwordHash       String
+  status             UserStatus      @default(ACTIVE)
+  kycStatus          KycStatus       @default(PENDING)
+  accountLevel       AccountLevel    @default(BASIC)
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+  deletedAt          DateTime?
+
+  roles              UserRole[]
+  profiles           UserProfile?
+  sessions           UserSession[]
+  wallets            Wallet[]
+  orders             Order[]
+  trades             Trade[]
+  futuresPositions    FuturesPosition[]
+  depositAddresses   UserDepositAddress[]
+  walletSetupRequests WalletSetupRequest[]
+  priceOverrides     UserAssetPrice[]
+  p2pAds             P2PAdvertisement[]
+  p2pOrdersAsBuyer   P2POrder[]      @relation("BuyerOrders")
+  p2pOrdersAsSeller  P2POrder[]      @relation("SellerOrders")
+  notifications     Notification[]
+  supportTickets     SupportTicket[]
+  kycApplications    KycApplication[]
+  auditLogs          AuditLog[]
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  LOCKED
+  DELETED
+}
+
+enum AccountLevel {
+  BASIC
+  VERIFIED
+  VIP
+  VIP_PLUS
+}
+
+enum KycStatus {
+  PENDING
+  REVIEWING
+  VERIFIED
+  REJECTED
+}
+
+model Role {
+  id          String     @id @default(uuid())
+  name        String     @unique
+  permissions String[]
+  users       UserRole[]
+  createdAt   DateTime   @default(now())
+}
+
+model UserRole {
+  id        String   @id @default(uuid())
+  userId    String
+  roleId    String
+  user      User     @relation(fields: [userId], references: [id])
+  role      Role     @relation(fields: [roleId], references: [id])
+  createdAt DateTime @default(now())
+
+  @@unique([userId, roleId])
+}
+
+model UserProfile {
+  id                String   @id @default(uuid())
+  userId            String   @unique
+  fullName          String?
+  country           String?
+  dateOfBirth       DateTime?
+  residentialAddress String?
+  language          String?  @default("en")
+  currency          String?  @default("USD")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model UserSession {
+  id            String    @id @default(uuid())
+  userId        String
+  deviceId      String?
+  ipAddress     String?
+  userAgent     String?
+  revokedAt     DateTime?
+  expiresAt     DateTime
+  createdAt     DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model Wallet {
+  id          String        @id @default(uuid())
+  userId      String
+  walletType  WalletType
+  label       String
+  status      WalletStatus  @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+
+  user        User          @relation(fields: [userId], references: [id])
+  balances    WalletBalance[]
+  ledgerEntries LedgerEntry[]
+  deposits    Deposit[]
+  withdrawals Withdrawal[]
+  transfersFrom Transfer[] @relation("FromWallet")
+  transfersTo   Transfer[] @relation("ToWallet")
+}
+
+enum WalletType {
+  SPOT
+  FUNDING
+  FUTURES
+  P2P
+  EARN
+}
+
+enum WalletStatus {
+  ACTIVE
+  FROZEN
+  CLOSED
+}
+
+model Asset {
+  id            String        @id @default(uuid())
+  code          String        @unique
+  name          String
+  type          AssetType
+  isCrypto      Boolean       @default(true)
+  decimals      Int           @default(18)
+  status        AssetStatus   @default(ACTIVE)
+  createdAt     DateTime      @default(now())
+
+  basePairs     MarketPair[]  @relation("BaseAsset")
+  quotePairs    MarketPair[]  @relation("QuoteAsset")
+  balances      WalletBalance[]
+  ledgerEntries LedgerEntry[]
+  deposits      Deposit[]
+  withdrawals   Withdrawal[]
+  p2pAds        P2PAdvertisement[]
+  p2pOrders     P2POrder[]
+  depositAddresses UserDepositAddress[]
+  walletSetupRequests WalletSetupRequest[]
+  userPrices    UserAssetPrice[]
+}
+
+enum AssetType {
+  CRYPTO
+  FIAT
+  STABLECOIN
+}
+
+enum AssetStatus {
+  ACTIVE
+  INACTIVE
+}
+
+model WalletBalance {
+  id            String    @id @default(uuid())
+  walletId      String
+  assetId       String
+  available     Decimal   @default(0) @db.Decimal(38, 18)
+  locked        Decimal   @default(0) @db.Decimal(38, 18)
+  updatedAt     DateTime  @updatedAt
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+  asset  Asset  @relation(fields: [assetId], references: [id])
+
+  @@unique([walletId, assetId])
+}
+
+model LedgerEntry {
+  id             String            @id @default(uuid())
+  walletId       String
+  assetId        String
+  entryType      LedgerEntryType
+  direction      LedgerDirection
+  amount         Decimal           @db.Decimal(38, 18)
+  balanceAfter   Decimal           @db.Decimal(38, 18)
+  referenceType  String
+  referenceId    String
+  description    String?
+  actorUserId    String?
+  idempotencyKey String?
+  createdAt      DateTime          @default(now())
+
+  wallet         Wallet            @relation(fields: [walletId], references: [id])
+  asset          Asset             @relation(fields: [assetId], references: [id])
+
+  @@index([walletId, assetId, createdAt])
+  @@index([referenceType, referenceId])
+  @@unique([walletId, assetId, idempotencyKey])
+}
+
+enum LedgerEntryType {
+  DEMO_CREDIT
+  DEPOSIT
+  WITHDRAWAL
+  TRANSFER
+  TRADE
+  P2P_ESCROW
+  P2P_RELEASE
+  EARN
+  FEE
+}
+
+enum LedgerDirection {
+  CREDIT
+  DEBIT
+}
+
+model Deposit {
+  id              String          @id @default(uuid())
+  walletId        String
+  assetId         String
+  network         String
+  addressSnapshot String?
+  txHash          String?
+  amount          Decimal         @db.Decimal(38, 18)
+  confirmations  Int             @default(0)
+  status          DepositStatus   @default(PENDING)
+  reviewedBy      String?
+  reviewedAt      DateTime?
+  reviewNote      String?
+  createdAt       DateTime        @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+  asset  Asset  @relation(fields: [assetId], references: [id])
+
+  @@index([status, createdAt])
+}
+
+enum DepositStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  FAILED
+}
+
+model UserDepositAddress {
+  id        String   @id @default(uuid())
+  userId    String
+  assetId   String
+  network   String
+  address   String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id])
+
+  @@unique([userId, assetId, network])
+  @@index([userId])
+}
+
+enum WalletSetupStatus {
+  PENDING
+  READY
+}
+
+model WalletSetupRequest {
+  id          String            @id @default(uuid())
+  userId      String
+  assetId     String
+  status      WalletSetupStatus @default(PENDING)
+  requestedAt DateTime          @default(now())
+  completedAt DateTime?
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id])
+
+  @@unique([userId, assetId])
+  @@index([status, requestedAt])
+}
+
+model UserAssetPrice {
+  id             String   @id @default(uuid())
+  userId         String
+  assetId        String
+  price          Decimal  @db.Decimal(38, 18)
+  updatedByUserId String?
+  updatedAt      DateTime @updatedAt
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  asset Asset @relation(fields: [assetId], references: [id])
+
+  @@unique([userId, assetId])
+}
+
+model Withdrawal {
+  id          String          @id @default(uuid())
+  walletId    String
+  assetId     String
+  destination String
+  network     String
+  amount      Decimal         @db.Decimal(38, 18)
+  fee         Decimal         @db.Decimal(38, 18)
+  status      WithdrawalStatus @default(PENDING)
+  approvedBy  String?
+  createdAt   DateTime        @default(now())
+
+  wallet Wallet @relation(fields: [walletId], references: [id])
+  asset  Asset  @relation(fields: [assetId], references: [id])
+}
+
+enum WithdrawalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  COMPLETED
+  CANCELLED
+}
+
+model Transfer {
+  id             String        @id @default(uuid())
+  fromWalletId   String
+  toWalletId     String
+  assetId        String
+  amount         Decimal       @db.Decimal(38, 18)
+  status         TransferStatus @default(PENDING)
+  idempotencyKey String?       @unique
+  createdAt      DateTime      @default(now())
+
+  fromWallet Wallet @relation("FromWallet", fields: [fromWalletId], references: [id])
+  toWallet   Wallet @relation("ToWallet", fields: [toWalletId], references: [id])
+}
+
+enum TransferStatus {
+  PENDING
+  COMPLETED
+  FAILED
+}
+
+model MarketPair {
+  id                 String    @id @default(uuid())
+  baseAssetId        String
+  quoteAssetId       String
+  symbol             String    @unique
+  status             String    @default("ACTIVE")
+  minTradeAmount     Decimal   @db.Decimal(38, 18)
+  tickSize           Decimal   @db.Decimal(38, 18)
+  pricePrecision     Int
+  quantityPrecision  Int
+  createdAt          DateTime  @default(now())
+
+  baseAsset  Asset @relation("BaseAsset", fields: [baseAssetId], references: [id])
+  quoteAsset Asset @relation("QuoteAsset", fields: [quoteAssetId], references: [id])
+  orders     Order[]
+  trades     Trade[]
+}
+
+model PriceTick {
+  id            String      @id @default(uuid())
+  marketPairId  String
+  price         Decimal     @db.Decimal(38, 18)
+  bid           Decimal     @db.Decimal(38, 18)
+  ask           Decimal     @db.Decimal(38, 18)
+  volume        Decimal     @db.Decimal(38, 18)
+  createdAt     DateTime    @default(now())
+
+  @@index([marketPairId, createdAt])
+}
+
+model Order {
+  id                String      @id @default(uuid())
+  userId            String
+  marketPairId      String
+  orderSide         OrderSide
+  orderType         OrderType
+  status            OrderStatus @default(OPEN)
+  quantity          Decimal     @db.Decimal(38, 18)
+  price             Decimal?    @db.Decimal(38, 18)
+  total             Decimal?    @db.Decimal(38, 18)
+  remainingQuantity Decimal     @db.Decimal(38, 18)
+  feeRate           Decimal     @db.Decimal(38, 18)
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  user       User       @relation(fields: [userId], references: [id])
+  marketPair MarketPair @relation(fields: [marketPairId], references: [id])
+  buyTrades  Trade[]    @relation("BuyerOrder")
+  sellTrades Trade[]    @relation("SellerOrder")
+}
+
+enum OrderSide {
+  BUY
+  SELL
+}
+
+enum OrderType {
+  MARKET
+  LIMIT
+  STOP_LIMIT
+  OCO
+}
+
+enum OrderStatus {
+  OPEN
+  PARTIALLY_FILLED
+  FILLED
+  CANCELLED
+  REJECTED
+}
+
+model Trade {
+  id            String       @id @default(uuid())
+  userId        String
+  marketPairId  String
+  buyerOrderId  String?
+  sellerOrderId String?
+  side          TradeSide    @default(BUY)
+  product       TradeProduct @default(SPOT)
+  price         Decimal      @db.Decimal(38, 18)
+  quantity      Decimal      @db.Decimal(38, 18)
+  fee           Decimal      @db.Decimal(38, 18)
+  createdAt     DateTime     @default(now())
+
+  user        User         @relation(fields: [userId], references: [id])
+  marketPair MarketPair @relation(fields: [marketPairId], references: [id])
+  buyerOrder  Order?       @relation("BuyerOrder", fields: [buyerOrderId], references: [id])
+  sellerOrder Order?       @relation("SellerOrder", fields: [sellerOrderId], references: [id])
+
+  @@index([userId, createdAt])
+}
+
+enum TradeSide {
+  BUY
+  SELL
+}
+
+enum TradeProduct {
+  SPOT
+  FUTURES
+}
+
+enum PositionSide {
+  LONG
+  SHORT
+}
+
+enum FuturesPositionStatus {
+  OPEN
+  CLOSED
+}
+
+model FuturesPosition {
+  id          String                @id @default(uuid())
+  userId      String
+  symbol      String
+  side        PositionSide
+  leverage    Int
+  margin      Decimal               @db.Decimal(38, 18)
+  entryPrice  Decimal               @db.Decimal(38, 18)
+  quantity    Decimal               @db.Decimal(38, 18)
+  takeProfit  Decimal?              @db.Decimal(38, 18)
+  stopLoss    Decimal?              @db.Decimal(38, 18)
+  status      FuturesPositionStatus @default(OPEN)
+  closeReason String?
+  exitPrice   Decimal?              @db.Decimal(38, 18)
+  realizedPnl Decimal?              @db.Decimal(38, 18)
+  createdAt   DateTime              @default(now())
+  closedAt    DateTime?
+
+  user User @relation(fields: [userId], references: [id])
+
+  @@index([userId, status, createdAt])
+}
+
+model Notification {
+  id        String            @id @default(uuid())
+  userId    String
+  type      String
+  title     String
+  body      String
+  readAt    DateTime?
+  createdAt DateTime          @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model KycApplication {
+  id          String         @id @default(uuid())
+  userId      String
+  type        String
+  status      KycAppStatus   @default(PENDING)
+  reviewerId  String?
+  submittedAt DateTime       @default(now())
+  reviewedAt  DateTime?
+  riskScore   Int?
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+enum KycAppStatus {
+  PENDING
+  REVIEWING
+  VERIFIED
+  REJECTED
+}
+
+model P2PAdvertisement {
+  id                String      @id @default(uuid())
+  userId            String
+  side              P2PSide
+  assetId           String
+  fiatCurrency      String
+  price             Decimal     @db.Decimal(38, 18)
+  availableAmount   Decimal     @db.Decimal(38, 18)
+  minLimit          Decimal     @db.Decimal(38, 18)
+  maxLimit          Decimal     @db.Decimal(38, 18)
+  paymentMethods    String[]
+  status            String      @default("ACTIVE")
+  createdAt         DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+  asset Asset @relation(fields: [assetId], references: [id])
+  orders P2POrder[]
+}
+
+enum P2PSide {
+  BUY
+  SELL
+}
+
+model P2POrder {
+  id               String         @id @default(uuid())
+  buyerId          String
+  sellerId         String
+  advertisementId  String
+  assetId          String
+  amount           Decimal        @db.Decimal(38, 18)
+  fiatAmount       Decimal        @db.Decimal(38, 18)
+  exchangeRate     Decimal        @db.Decimal(38, 18)
+  escrowWalletId   String?
+  status           P2PStatus      @default(CREATED)
+  paymentStatus    String         @default("PENDING")
+  disputeStatus    String         @default("NONE")
+  createdAt        DateTime       @default(now())
+
+  buyer User @relation("BuyerOrders", fields: [buyerId], references: [id])
+  seller User @relation("SellerOrders", fields: [sellerId], references: [id])
+  advertisement P2PAdvertisement @relation(fields: [advertisementId], references: [id])
+  asset Asset @relation(fields: [assetId], references: [id])
+}
+
+enum P2PStatus {
+  CREATED
+  PAYMENT_PENDING
+  PAYMENT_CONFIRMED
+  ESCROW_RELEASED
+  COMPLETED
+  CANCELLED
+  DISPUTED
+}
+
+model SupportTicket {
+  id        String   @id @default(uuid())
+  userId    String
+  category  String
+  status    String   @default("OPEN")
+  subject   String
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id])
+}
+
+model AuditLog {
+  id            String   @id @default(uuid())
+  actorUserId   String?
+  action        String
+  entityType    String
+  entityId      String
+  metadata      Json
+  createdAt     DateTime @default(now())
+
+  user User? @relation(fields: [actorUserId], references: [id])
+}

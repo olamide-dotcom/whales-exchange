@@ -10,7 +10,7 @@
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
-  color-scheme: dark;
+  color-scheme: light;
 }
 
 html {
@@ -22,6 +22,7 @@ body {
   min-width: 320px;
   min-height: 100vh;
   background: #f1f5f9;
+  color: #0f172a;
 }
 
 * {

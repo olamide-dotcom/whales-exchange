@@ -1,75 +1,64 @@
-# React + TypeScript + Vite
+# Whales Exchange Simulator
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+A multi-page crypto exchange simulator built with React, TypeScript, Vite, and a NestJS API backed by PostgreSQL and Prisma.
 
-Currently, two official plugins are available:
+The app uses live public market prices when available and a local price simulator as a fallback. User balances, simulated deposits and withdrawals, spot orders, and futures positions are stored per account on the server. Funds are virtual; this project does not connect to payment providers or send cryptocurrency.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+## Start the app on Windows
 
-## React Compiler
+Account creation needs both the web app and the API, plus a running PostgreSQL database. If the API is stopped, the website shows a 502 error when you register or sign in.
 
-The React Compiler is not enabled on this template because of its impact on dev & build performances. To add it, see [this documentation](https://react.dev/learn/react-compiler/installation).
+1. Use a local PostgreSQL database named `whales_exchange`, or create a Supabase project and copy its Session pooler URL.
+2. In File Explorer, copy `server/.env.example` to `server/.env`. Set `DATABASE_URL` to your local or Supabase database URL and set a private `JWT_SECRET`.
+3. Open PowerShell in this project folder and start the API for the first time:
 
-## Expanding the ESLint configuration
+   ```powershell
+   cd server
+   npm install
+   npx prisma migrate dev --name initial
+   npm run dev
+   ```
 
-If you are developing a production application, we recommend updating the configuration to enable type-aware lint rules:
+   Keep this window open. The API listens on port 4000.
 
-```js
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
+4. Open a second PowerShell window in the project folder and start the website:
 
-      // Remove tseslint.configs.recommended and replace with this
-      tseslint.configs.recommendedTypeChecked,
-      // Alternatively, use this for stricter rules
-      tseslint.configs.strictTypeChecked,
-      // Optionally, add this for stylistic rules
-      tseslint.configs.stylisticTypeChecked,
+   ```powershell
+   npm run dev
+   ```
 
-      // Other configs...
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+   Open the address Vite prints, usually `http://localhost:5173`.
 
+The API shortcut `npm run dev:api` is also available from the project folder after setup. The website proxies `/api` requests to `http://localhost:4000`.
+
+For production hosting, follow [DEPLOYMENT.md](DEPLOYMENT.md). If you host the website separately, the API and PostgreSQL database must also be deployed, and the API URL must be set at frontend build time.
+
+For a simpler hosted setup, use Supabase for PostgreSQL and connect the repository to Render with the included `render.yaml` Blueprint. It serves the website and API from one URL; setup steps are in the deployment guide.
+
+## Account behavior
+
+- Register with an email and a password of at least eight characters.
+- New practice accounts receive 10,000 virtual USDT in their spot wallet.
+- When a user chooses a coin to deposit, the app asks an administrator to set up that coin's deposit address. After the user copies the address and submits transfer details, the request stays pending until an administrator approves or rejects it. Approval credits the account and writes a ledger entry; rejection does not change the balance.
+- Simulated withdrawals deduct virtual funds immediately. Neither deposit nor withdrawal sends or receives real assets.
+- Spot orders and futures positions use the signed-in account's wallet. Futures positions use a simulated price feed and support take-profit, stop-loss, and liquidation behavior.
+- Users can save personal account details from Profile. Profile completion does not submit identity documents or mark KYC as verified.
+- Administrators can set up requested deposit wallets, review deposit requests, assign a simulated deposit address per user and network, and set or clear per-user displayed coin prices. New wallet setup and deposit requests appear in the dashboard automatically. Price changes are audit logged.
+
+## Administrator access
+
+Register the account that should administer the simulator, then run this from `server/` after configuring the database:
+
+```sh
+npm run admin:grant -- admin@example.com
 ```
 
-You can also install [eslint-plugin-react-x](https://npmx.dev/package/eslint-plugin-react-x) and [eslint-plugin-react-dom](https://npmx.dev/package/eslint-plugin-react-dom) for React-specific lint rules:
+Sign out and back in for the administrator menu to appear. The address and deposit review flows are practice-only; requests are manually approved and are not verified against a blockchain.
 
-```js
-// eslint.config.js
-import reactX from 'eslint-plugin-react-x'
-import reactDom from 'eslint-plugin-react-dom'
+P2P trading, fiat purchases, yield products, identity document review, and advanced account security controls are not implemented. Their pages are labeled as unavailable and do not create transactions.
 
-export default defineConfig([
-  globalIgnores(['dist']),
-  {
-    files: ['**/*.{ts,tsx}'],
-    extends: [
-      // Other configs...
-      // Enable lint rules for React
-      reactX.configs['recommended-typescript'],
-      // Enable lint rules for React DOM
-      reactDom.configs.recommended,
-    ],
-    languageOptions: {
-      parserOptions: {
-        project: ['./tsconfig.node.json', './tsconfig.app.json'],
-        tsconfigRootDir: import.meta.dirname,
-      },
-      // other options...
-    },
-  },
-])
+## Project structure
 
-```
+- `src/` — React pages, layout, market feed, and API-backed account UI
+- `server/src/modules/` — NestJS auth, wallet, trading, markets, and other API modules
+- `server/prisma/schema.prisma` — PostgreSQL data model

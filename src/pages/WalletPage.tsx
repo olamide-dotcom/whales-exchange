@@ -1,124 +1,102 @@
-import { ArrowDown, ArrowUp, CreditCard, Send } from 'lucide-react'
-import { walletBalances } from '../data/mockData'
+import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useLiveTick } from '../services/useLiveTick'
+import { getTicker, fmtPrice } from '../services/marketFeed'
+import { useWalletSummary } from '../services/useWalletSummary'
+
+const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export default function WalletPage() {
+  useLiveTick()
+  const { summary, loading, error, refresh } = useWalletSummary()
+  const balances = summary?.wallets.flatMap((wallet) => wallet.balances.map((balance) => ({ ...balance, walletType: wallet.walletType }))) ?? []
+  const totalValue = balances.reduce((total, balance) => {
+    const amount = Number(balance.available) + Number(balance.locked)
+    const price = balance.assetCode === 'USDT' ? 1 : getTicker(balance.assetCode)?.price ?? 0
+    return total + amount * price
+  }, 0)
+  const availableUsdt = balances.filter((balance) => balance.assetCode === 'USDT').reduce((sum, balance) => sum + Number(balance.available), 0)
+
   return (
     <div className="space-y-6">
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
         <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Wallet</p>
+            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Personal simulation wallet</p>
             <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Portfolio overview</h1>
             <div className="mt-5 flex items-end gap-3">
-              <span className="text-4xl font-black text-slate-900 dark:text-white">$856,420.78</span>
-              <span className="mb-1 text-sm font-semibold text-emerald-500">+8.43%</span>
+              <span className="text-4xl font-black text-slate-900 dark:text-white">{loading ? '—' : `$${money(totalValue)}`}</span>
+              <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Virtual balance</span>
             </div>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Balances are saved to your account. No real assets move.</p>
           </div>
-
           <div className="grid gap-3 sm:grid-cols-2">
-            {[
-              { label: 'Available balance', value: '$324,180.24' },
-              { label: 'Today P&L', value: '+$12,460.10' },
-            ].map((stat) => (
-              <div key={stat.label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
-                <p className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">{stat.label}</p>
-                <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{stat.value}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        {walletBalances.map((asset) => (
-          <div key={asset.asset} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-            <div className="flex items-center justify-between">
-              <span className="font-bold text-slate-900 dark:text-white">{asset.asset}</span>
-              <span className="text-xs font-semibold text-emerald-500">{asset.change}</span>
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
+              <p className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Available USDT</p>
+              <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{loading ? '—' : `$${money(availableUsdt)}`}</p>
             </div>
-            <div className="mt-4">
-              <p className="text-xl font-black text-slate-900 dark:text-white">{asset.balance}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">≈ {asset.value}</p>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Wallet actions</h2>
-          <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-            {[
-              { label: 'Deposit', icon: ArrowDown, tone: 'emerald' },
-              { label: 'Withdraw', icon: ArrowUp, tone: 'rose' },
-              { label: 'Transfer', icon: Send, tone: 'amber' },
-              { label: 'Card', icon: CreditCard, tone: 'slate' },
-            ].map((action) => (
-              <button key={action.label} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 text-left dark:border-slate-700 dark:bg-slate-950">
-                <div className={`flex h-10 w-10 items-center justify-center rounded-xl ${action.tone === 'emerald' ? 'bg-emerald-500/10 text-emerald-500' : action.tone === 'rose' ? 'bg-rose-500/10 text-rose-500' : action.tone === 'amber' ? 'bg-amber-500/10 text-amber-500' : 'bg-slate-200 text-slate-700 dark:bg-slate-800 dark:text-slate-200'}`}>
-                  <action.icon size={18} />
-                </div>
-                <p className="mt-3 font-semibold text-slate-900 dark:text-white">{action.label}</p>
-              </button>
-            ))}
+            <button onClick={() => void refresh()} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
+              <RefreshCw size={16} /> Refresh balance
+            </button>
           </div>
         </div>
+      </section>
 
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Asset allocation</h2>
-          <div className="mt-4 flex h-40 items-end gap-2">
-            {[42, 58, 66, 74, 52, 48].map((bar, idx) => (
-              <div key={idx} className="flex-1 rounded-t-xl bg-gradient-to-t from-amber-500 to-yellow-400" style={{ height: `${bar}%` }} />
-            ))}
-          </div>
-          <div className="mt-4 flex justify-between text-xs text-slate-500 dark:text-slate-400">
-            <span>BTC</span>
-            <span>ETH</span>
-            <span>USDT</span>
-            <span>SOL</span>
-          </div>
+      {error && <div role="alert" className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-sm text-rose-500">{error}</div>}
+
+      <section className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+        {balances.map((balance) => {
+          const available = Number(balance.available)
+          const locked = Number(balance.locked)
+          const price = balance.assetCode === 'USDT' ? 1 : getTicker(balance.assetCode)?.price ?? 0
+          return (
+            <article key={`${balance.walletType}-${balance.assetCode}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+              <div className="flex items-center justify-between"><span className="font-bold text-slate-900 dark:text-white">{balance.assetCode}</span><span className="text-xs text-slate-500">{balance.walletType}</span></div>
+              <p className="mt-4 text-xl font-black text-slate-900 dark:text-white">{(available + locked).toLocaleString('en-US', { maximumFractionDigits: 8 })}</p>
+              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">≈ ${money((available + locked) * price)}{price > 1 && ` · ${fmtPrice(price)}`}</p>
+              {locked > 0 && <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">{locked.toLocaleString('en-US', { maximumFractionDigits: 8 })} locked</p>}
+            </article>
+          )
+        })}
+        {!loading && balances.length === 0 && <p className="text-sm text-slate-500">No asset balances yet.</p>}
+      </section>
+
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Wallet actions</h2>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2">
+          <Link to="/wallet/deposit" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500"><ArrowDown size={18} /></span>
+            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Request deposit</span>
+            <span className="mt-1 block text-xs text-slate-500">Administrator review required</span>
+          </Link>
+          <Link to="/wallet/withdraw" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
+            <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-500/10 text-rose-500"><ArrowUp size={18} /></span>
+            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Withdraw practice funds</span>
+            <span className="mt-1 block text-xs text-slate-500">Simulated withdrawal</span>
+          </Link>
         </div>
-      </div>
+      </section>
 
-      <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent transactions</h2>
-          <button className="text-sm font-medium text-amber-500">View all</button>
-        </div>
-
-        <div className="overflow-hidden rounded-2xl border border-slate-200 dark:border-slate-800">
+      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+        <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent simulated transactions</h2><span className="text-xs text-slate-500">Last 20</span></div>
+        <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
           <table className="min-w-full text-left text-sm">
-            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950/80 dark:text-slate-400">
-              <tr>
-                <th className="px-4 py-3">Type</th>
-                <th className="px-4 py-3">Asset</th>
-                <th className="px-4 py-3">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3">Date</th>
-              </tr>
-            </thead>
+            <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950/80 dark:text-slate-400"><tr><th className="px-4 py-3">Type</th><th className="px-4 py-3">Asset</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Date</th></tr></thead>
             <tbody>
-              {[
-                { type: 'Deposit', asset: 'USDT', amount: '+$3,500.00', status: 'Completed', date: '2026-11-16' },
-                { type: 'Trade', asset: 'BTC/USDT', amount: '-0.12 BTC', status: 'Completed', date: '2026-11-15' },
-                { type: 'Withdraw', asset: 'ETH', amount: '-2.15 ETH', status: 'Pending', date: '2026-11-14' },
-              ].map((item) => (
-                <tr key={`${item.type}-${item.date}`} className="border-t border-slate-200 dark:border-slate-800">
-                  <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-200">{item.type}</td>
-                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.asset}</td>
-                  <td className="px-4 py-3 text-slate-800 dark:text-slate-100">{item.amount}</td>
-                  <td className="px-4 py-3">
-                    <span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${item.status === 'Completed' ? 'bg-emerald-500/10 text-emerald-500' : 'bg-amber-500/10 text-amber-500'}`}>
-                      {item.status}
-                    </span>
-                  </td>
-                  <td className="px-4 py-3 text-slate-500 dark:text-slate-400">{item.date}</td>
+              {summary?.activity.map((activity) => (
+                <tr key={activity.id} className="border-t border-slate-200 dark:border-slate-800">
+                  <td className="px-4 py-3 font-medium text-slate-700 dark:text-slate-200">{activity.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'}</td>
+                  <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{activity.assetCode}</td>
+                  <td className="px-4 py-3 text-slate-800 dark:text-slate-100">{Number(activity.amount).toLocaleString('en-US', { maximumFractionDigits: 8 })}</td>
+                  <td className="px-4 py-3"><span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${activity.status === 'PENDING' ? 'bg-amber-500/10 text-amber-500' : activity.status === 'REJECTED' ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>{activity.status}</span>{activity.reviewNote && <p className="mt-1 max-w-48 text-xs text-slate-500">{activity.reviewNote}</p>}</td>
+                  <td className="whitespace-nowrap px-4 py-3 text-slate-500 dark:text-slate-400">{new Date(activity.createdAt).toLocaleString()}</td>
                 </tr>
               ))}
+              {(!summary || summary.activity.length === 0) && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Your simulated deposits and withdrawals will appear here.</td></tr>}
             </tbody>
           </table>
         </div>
-      </div>
+      </section>
     </div>
   )
 }

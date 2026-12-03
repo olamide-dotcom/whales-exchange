@@ -115,3 +115,51 @@ export const profileInfo = {
   verification: 'Verified',
   level: 'VIP II',
 }
+
+export const supportFaq = [
+  {
+    question: 'How do I verify my account?',
+    answer: 'Complete KYC identity verification under Profile > Verification and ensure your documents are clear and up to date.',
+  },
+  {
+    question: 'How long do deposits take?',
+    answer: 'Most crypto deposits are credited automatically after network confirmations. Fiat deposits depend on the selected method.',
+  },
+  {
+    question: 'Are P2P trades protected?',
+    answer: 'Escrow is held during the transaction period and released after buyer confirmation and payment verification.',
+  },
+]
+
+export const securityChecklist = [
+  { label: 'Two-factor authentication', status: 'Enabled', strength: 'Strong' },
+  { label: 'Withdrawal whitelist', status: 'Enabled', strength: 'Protected' },
+  { label: 'Login alerts', status: 'Enabled', strength: 'Active' },
+  { label: 'Passkeys', status: 'Not configured', strength: 'Recommended' },
+]
+
+export const kycSteps = [
+  { label: 'Personal verification', status: 'Verified' },
+  { label: 'Document verification', status: 'Reviewing' },
+  { label: 'Facial verification', status: 'Pending' },
+  { label: 'Address verification', status: 'Verified' },
+]
+
+export const notificationItems = [
+  { title: 'Market alert', detail: 'BTC crossed $69,000 resistance.', time: '2 minutes ago' },
+  { title: 'P2P order update', detail: 'USDT transfer confirmation received.', time: '18 minutes ago' },
+  { title: 'Security notice', detail: 'A new device signed in from Lagos.', time: '1 hour ago' },
+]
+
+export const walletTabs = ['Overview', 'Deposit', 'Withdraw', 'Transfer', 'History'] as const
+
+export const p2pOrder = {
+  orderId: 'P2P-482910',
+  asset: 'USDT',
+  quantity: '5,000 USDT',
+  fiat: 'NGN 7,950,000',
+  exchangeRate: '₦1,590 / USDT',
+  paymentMethod: 'Bank transfer',
+  counterparty: 'ApexTrade',
+  expiresIn: '14:26',
+}

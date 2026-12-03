@@ -1,267 +1,85 @@
-import { ArrowRight, ArrowUpRight, Download, ShieldCheck, Sparkles, TrendingUp, Wallet2 } from 'lucide-react'
-import { announcements, marketRows, priceCards, topGainers, topLosers } from '../data/mockData'
+import { ArrowDownToLine, ArrowUpFromLine, ChartCandlestick, CircleUserRound, RefreshCw, WalletCards } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { useAuth } from '../services/AuthContext'
+import { fmtChange, fmtPrice, getTicker, getTickers, getSourceLabel, TRACKED_MARKETS } from '../services/marketFeed'
+import { useLiveTick } from '../services/useLiveTick'
+import { useWalletSummary } from '../services/useWalletSummary'
+
+const panel = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80'
 
 export default function HomePage() {
+  useLiveTick()
+  const { user } = useAuth()
+  const { summary, loading, error, refresh } = useWalletSummary()
+  const balances = summary?.wallets.flatMap((wallet) => wallet.balances.map((balance) => ({ ...balance, walletType: wallet.walletType }))) ?? []
+  const totalValue = balances.reduce((sum, balance) => {
+    const quantity = Number(balance.available) + Number(balance.locked)
+    return sum + quantity * (balance.assetCode === 'USDT' ? 1 : getTicker(balance.assetCode)?.price ?? 0)
+  }, 0)
+  const availableUsdt = balances.filter((balance) => balance.assetCode === 'USDT').reduce((sum, balance) => sum + Number(balance.available), 0)
+  const markets = getTickers()
+  const gainers = [...markets].sort((a, b) => b.change - a.change).slice(0, 4)
+
   return (
     <div className="space-y-6">
-      <section className="rounded-3xl border border-slate-200 bg-gradient-to-r from-slate-950 via-slate-900 to-slate-800 p-6 text-white shadow-sm dark:border-slate-800 dark:from-slate-900 dark:via-slate-900 dark:to-slate-950">
-        <div className="grid gap-6 lg:grid-cols-[1.3fr_0.7fr]">
-          <div>
-            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-amber-300">
-              <Sparkles size={12} />
-              Built for modern crypto traders
-            </div>
-            <h1 className="mt-5 max-w-xl text-4xl font-black tracking-tight text-white lg:text-5xl">
-              Trade smarter with a faster crypto exchange.
-            </h1>
-            <p className="mt-4 max-w-lg text-slate-300">
-              Buy, sell, and invest in digital assets with institutional-grade tools, real-time execution, and secure wallet infrastructure.
-            </p>
-            <div className="mt-6 flex flex-wrap items-center gap-3">
-              <button className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-5 py-3 text-sm font-bold text-slate-900">
-                Start Trading
-              </button>
-              <button className="rounded-xl border border-white/15 bg-white/5 px-5 py-3 text-sm font-semibold text-white">
-                Explore Markets
-              </button>
-            </div>
-            <div className="mt-8 flex flex-wrap gap-6 text-sm text-slate-300">
-              <div><span className="text-white font-bold">2.4M+</span> users</div>
-              <div><span className="text-white font-bold">$12.6B</span> daily volume</div>
-              <div><span className="text-white font-bold">0.01s</span> avg latency</div>
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-white/10 bg-white/5 p-4 backdrop-blur-sm">
-            <div className="flex items-center justify-between text-sm text-slate-300">
-              <span>Market overview</span>
-              <span className="rounded-full bg-emerald-500/15 px-2 py-1 text-xs font-medium text-emerald-400">Bullish</span>
-            </div>
-            <div className="mt-5 space-y-4">
-              {priceCards.map((coin) => (
-                <div key={coin.symbol} className="rounded-xl border border-white/10 bg-slate-900/60 p-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-3">
-                      <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-yellow-600 text-xs font-bold text-slate-900">
-                        {coin.symbol.slice(0, 1)}
-                      </div>
-                      <div>
-                        <p className="font-semibold text-white">{coin.name}</p>
-                        <p className="text-xs text-slate-400">{coin.symbol}</p>
-                      </div>
-                    </div>
-                    <span className="text-emerald-400">{coin.change}</span>
-                  </div>
-                  <div className="mt-3 flex items-end justify-between">
-                    <span className="text-2xl font-bold text-white">{coin.price}</span>
-                    <div className="flex h-8 items-end gap-1">
-                      {[22, 28, 26, 35, 41, 45, 52].map((bar, idx) => (
-                        <span key={idx} className="w-1.5 rounded-full bg-emerald-400" style={{ height: `${bar}px` }} />
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+      <section className={`${panel} flex flex-wrap items-center justify-between gap-5 bg-gradient-to-r from-amber-400/10 to-yellow-500/5`}>
+        <div>
+          <p className="text-sm text-slate-500 dark:text-slate-400">Signed in as {user?.email}</p>
+          <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">Your account dashboard</h1>
+          <p className="mt-3 text-sm text-slate-500">Total practice portfolio value</p>
+          <p className="mt-1 text-3xl font-black text-amber-600 dark:text-amber-300">{loading ? 'Loading...' : `$${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`}</p>
+          <p className="mt-1 text-xs text-slate-500">Available USDT: {loading ? '...' : `$${availableUsdt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
+        </div>
+        <div className="flex flex-wrap gap-3">
+          <Link to="/wallet/deposit" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-sm font-bold text-slate-950"><ArrowDownToLine size={16} /> Request deposit</Link>
+          <Link to="/wallet/withdraw" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><ArrowUpFromLine size={16} /> Withdraw practice funds</Link>
+          <button onClick={() => void refresh()} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><RefreshCw size={15} /> Refresh</button>
         </div>
       </section>
 
-      <section className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+      {error && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">{error}</p>}
+
+      <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { label: 'Total market cap', value: '$2.74T', change: '+2.13%' },
-          { label: '24h volume', value: '$95.4B', change: '+7.82%' },
-          { label: 'BTC dominance', value: '52.8%', change: '+0.42%' },
-          { label: 'Fear & Greed', value: '74 / 100', change: 'Greed' },
-        ].map((stat) => (
-          <div key={stat.label} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-            <p className="text-sm text-slate-500 dark:text-slate-400">{stat.label}</p>
-            <div className="mt-3 flex items-end justify-between">
-              <span className="text-2xl font-bold text-slate-900 dark:text-white">{stat.value}</span>
-              <span className="text-xs font-semibold text-emerald-500">{stat.change}</span>
-            </div>
-          </div>
-        ))}
-      </section>
+          { title: 'Spot trading', text: 'Place simulated market and limit orders.', path: '/trade', icon: ChartCandlestick },
+          { title: 'Futures trading', text: 'Open and manage simulated leveraged positions.', path: '/futures', icon: ChartCandlestick },
+          { title: 'Account details', text: 'Save your personal profile information.', path: '/profile', icon: CircleUserRound },
+        ].map((item) => <Link key={item.title} to={item.path} className={`${panel} group transition hover:border-amber-400`}><item.icon size={19} className="text-amber-500" /><h2 className="mt-4 font-bold text-slate-900 dark:text-white">{item.title}</h2><p className="mt-1 text-sm text-slate-500">{item.text}</p></Link>)}
+      </div>
 
-      <section className="grid gap-6 xl:grid-cols-[1.5fr_0.9fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Trending markets</h2>
-            <button className="inline-flex items-center gap-1 text-sm font-medium text-amber-500">View all <ArrowRight size={14} /></button>
-          </div>
-
-          <div className="space-y-3">
-            {marketRows.slice(0, 5).map((row) => (
-              <div key={row.pair} className="flex items-center justify-between border-b border-slate-200 pb-3 last:border-b-0 last:pb-0 dark:border-slate-800">
-                <div className="flex items-center gap-3">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-yellow-600 text-xs font-bold text-slate-900">
-                    {row.name.slice(0, 1)}
-                  </div>
-                  <div>
-                    <p className="font-semibold text-slate-900 dark:text-white">{row.name}</p>
-                    <p className="text-xs text-slate-500 dark:text-slate-400">{row.pair}</p>
-                  </div>
-                </div>
-                <div className="text-right">
-                  <p className="font-semibold text-slate-900 dark:text-white">{row.price}</p>
-                  <p className={`${row.color === 'emerald' ? 'text-emerald-500' : 'text-rose-500'} text-xs font-medium`}>{row.change}</p>
-                </div>
-              </div>
-            ))}
-          </div>
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Market overview</h2><p className="mt-1 text-xs text-slate-500">{getSourceLabel()} · prices update when market data is available</p></div>
+          <Link to="/markets" className="text-sm font-semibold text-amber-600 dark:text-amber-400">All markets</Link>
         </div>
-
-        <div className="space-y-6">
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Top gainers</h2>
-              <TrendingUp size={18} className="text-emerald-500" />
-            </div>
-            <div className="mt-4 space-y-3">
-              {topGainers.map((item) => (
-                <div key={item.name} className="flex items-center justify-between rounded-xl bg-emerald-500/5 p-3">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{item.name}</span>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.price}</p>
-                    <p className="text-xs text-emerald-500">{item.change}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-slate-900 dark:text-white">Top losers</h2>
-              <ArrowUpRight size={18} className="text-rose-500 rotate-90" />
-            </div>
-            <div className="mt-4 space-y-3">
-              {topLosers.map((item) => (
-                <div key={item.name} className="flex items-center justify-between rounded-xl bg-rose-500/5 p-3">
-                  <span className="font-semibold text-slate-800 dark:text-slate-200">{item.name}</span>
-                  <div className="text-right">
-                    <p className="text-sm font-semibold text-slate-900 dark:text-white">{item.price}</p>
-                    <p className="text-xs text-rose-500">{item.change}</p>
-                  </div>
-                </div>
-              ))}
-            </div>
-          </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {gainers.map((ticker) => (
+            <Link key={ticker.symbol} to={`/trade?symbol=${encodeURIComponent(ticker.symbol)}`} className="flex items-center justify-between rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
+              <div><p className="font-bold text-slate-900 dark:text-white">{TRACKED_MARKETS.find((market) => market.symbol === ticker.symbol)?.name ?? ticker.symbol}</p><p className="text-xs text-slate-500">{ticker.symbol}/USDT</p></div>
+              <div className="text-right"><p className="font-semibold text-slate-900 dark:text-white">{fmtPrice(ticker.price)}</p><p className={`text-xs font-medium ${ticker.change >= 0 ? 'text-emerald-500' : 'text-rose-500'}`}>{fmtChange(ticker.change)}</p></div>
+            </Link>
+          ))}
+          {gainers.length === 0 && <p className="text-sm text-slate-500">Loading market data...</p>}
         </div>
       </section>
 
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-bold text-slate-900 dark:text-white">Featured opportunities</h2>
-          <button className="text-sm font-medium text-amber-500">See all</button>
+      <section className={panel}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent wallet activity</h2><p className="mt-1 text-xs text-slate-500">Deposit requests remain pending until an administrator reviews them.</p></div>
+          <Link to="/wallet" className="inline-flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400"><WalletCards size={16} /> Wallet</Link>
         </div>
-
-        <div className="grid gap-4 lg:grid-cols-3">
-          {[
-            { title: 'BTC Stack', subtitle: 'Flexible simple earn', reward: '4.9% APR', tag: 'Hot' },
-            { title: 'ETH Staking', subtitle: 'Secure validator rewards', reward: '3.6% APR', tag: 'New' },
-            { title: 'Dual Investment', subtitle: 'Profit from price range', reward: 'Up to 12.5%', tag: 'Trending' },
-          ].map((card) => (
-            <div key={card.title} className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="flex h-9 w-9 items-center justify-center rounded-full bg-gradient-to-br from-amber-400 to-yellow-600 text-xs font-bold text-slate-900">{card.title.slice(0, 1)}</div>
-                  <span className="font-semibold text-slate-900 dark:text-white">{card.title}</span>
-                </div>
-                <span className="rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-500">{card.tag}</span>
-              </div>
-              <p className="mt-4 text-sm text-slate-600 dark:text-slate-300">{card.subtitle}</p>
-              <div className="mt-5 flex items-end justify-between">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-slate-500">Reward</p>
-                  <p className="mt-1 text-2xl font-black text-slate-900 dark:text-white">{card.reward}</p>
-                </div>
-                <button className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                  Details
-                </button>
-              </div>
+        <div className="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
+          {summary?.activity.slice(0, 5).map((activity) => (
+            <div key={activity.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
+              <div><p className="font-semibold text-slate-800 dark:text-slate-100">{activity.type === 'DEPOSIT' ? 'Deposit request' : 'Simulated withdrawal'} · {activity.assetCode}</p><p className="text-xs text-slate-500">{new Date(activity.createdAt).toLocaleString()}</p></div>
+              <div className="flex items-center gap-3"><div className="text-right"><span className="font-medium text-slate-800 dark:text-slate-200">{Number(activity.amount).toLocaleString('en-US', { maximumFractionDigits: 8 })}</span>{activity.reviewNote && <p className="max-w-56 text-xs text-slate-500">{activity.reviewNote}</p>}</div><span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${activity.status === 'PENDING' ? 'bg-amber-500/10 text-amber-500' : activity.status === 'REJECTED' ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>{activity.status}</span></div>
             </div>
           ))}
+          {!loading && (!summary || summary.activity.length === 0) && <p className="py-5 text-sm text-slate-500">Wallet activity will appear here.</p>}
         </div>
       </section>
 
-      <section className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-        <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-          <div className="mb-4 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900 dark:text-white">Latest announcements</h2>
-            <button className="text-sm font-medium text-amber-500">All updates</button>
-          </div>
-
-          <div className="space-y-3">
-            {announcements.map((item, index) => (
-              <div key={item} className="flex gap-3 rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/60">
-                <div className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-500/10 text-xs font-bold text-amber-500">{index + 1}</div>
-                <p className="text-sm leading-6 text-slate-700 dark:text-slate-200">{item}</p>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="rounded-2xl border border-slate-200 bg-gradient-to-br from-amber-400/10 via-white to-white p-5 shadow-sm dark:border-slate-800 dark:from-amber-500/10 dark:via-slate-900 dark:to-slate-900">
-          <div className="flex items-center gap-2 text-amber-500">
-            <Download size={18} />
-            <span className="text-sm font-semibold uppercase tracking-[0.2em]">Mobile app</span>
-          </div>
-          <h2 className="mt-4 text-2xl font-black text-slate-900 dark:text-white">Take the market with you.</h2>
-          <p className="mt-3 text-sm text-slate-600 dark:text-slate-300">
-            Track prices, place orders, and monitor wallet performance anytime from your smartphone.
-          </p>
-          <div className="mt-5 space-y-3 text-sm text-slate-700 dark:text-slate-200">
-            <div className="flex items-center gap-2"><ShieldCheck size={16} className="text-emerald-500" /> Secure biometric login</div>
-            <div className="flex items-center gap-2"><Wallet2 size={16} className="text-emerald-500" /> Instant portfolio tracking</div>
-            <div className="flex items-center gap-2"><TrendingUp size={16} className="text-emerald-500" /> Real-time market alerts</div>
-          </div>
-          <button className="mt-5 w-full rounded-xl bg-slate-950 px-4 py-3 text-sm font-semibold text-white dark:bg-white dark:text-slate-900">
-            Download for iOS / Android
-          </button>
-        </div>
-      </section>
-
-      <footer className="mt-8 rounded-2xl border border-slate-200 bg-white p-5 text-sm text-slate-600 shadow-sm dark:border-slate-800 dark:bg-slate-900/80 dark:text-slate-300">
-        <div className="grid gap-6 md:grid-cols-4">
-          <div>
-            <p className="text-lg font-black text-slate-900 dark:text-white">WHALES</p>
-            <p className="mt-3">Trade digital assets with institutional-grade speed, liquidity, and tools.</p>
-          </div>
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-white">Products</p>
-            <ul className="mt-3 space-y-2">
-              <li>Markets</li>
-              <li>Spot Trading</li>
-              <li>Futures</li>
-              <li>Earn</li>
-            </ul>
-          </div>
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-white">Company</p>
-            <ul className="mt-3 space-y-2">
-              <li>About</li>
-              <li>Careers</li>
-              <li>Announcements</li>
-              <li>Security</li>
-            </ul>
-          </div>
-          <div>
-            <p className="font-semibold text-slate-900 dark:text-white">Support</p>
-            <ul className="mt-3 space-y-2">
-              <li>Help Center</li>
-              <li>Fees</li>
-              <li>API Docs</li>
-              <li>Contact</li>
-            </ul>
-          </div>
-        </div>
-        <div className="mt-6 flex items-center justify-between border-t border-slate-200 pt-4 text-xs dark:border-slate-800">
-          <span>© 2026 WHALES Exchange Demo</span>
-          <span>Terms • Privacy • Security</span>
-        </div>
-      </footer>
+      <p className="text-center text-xs leading-5 text-slate-500">WHALES is a practice exchange simulator. Balances and trades use virtual funds. Deposit addresses are simulated, and no real asset transfers take place.</p>
     </div>
   )
 }
