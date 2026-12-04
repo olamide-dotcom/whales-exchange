@@ -1,6 +1,8 @@
 services:
   - type: web
-    name: whales-exchange-simulator-cals
+    # Keep this distinct from the existing Node Web Service. Render does not
+    # convert a service between runtimes in place.
+    name: whales-exchange-frontend
     runtime: static
     buildCommand: npm install && npm run build
     staticPublishPath: dist

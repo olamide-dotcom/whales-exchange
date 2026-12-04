@@ -18,14 +18,21 @@ Set the Vite build environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_
 
 If an Auth account was created before the exchange migration was installed, run [`supabase/repair-existing-users.sql`](supabase/repair-existing-users.sql) once after the main migration. It creates missing profile/wallet rows without overwriting existing balances.
 
-## 2. Deploy the website
+## 2. Deploy the website to Render
 
-The included [`render.yaml`](render.yaml) declares `whales-exchange-simulator-cals` as a static site and rewrites client-side routes such as `/login` to `index.html`. Its build command is `npm install && npm run build`, and it publishes `dist/`. Sync the existing Render Blueprint and provide these values if Render prompts for them:
+The included [`render.yaml`](render.yaml) defines a **new static site** named `whales-exchange-frontend`. It builds with `npm install && npm run build`, publishes `dist/`, and rewrites client-side routes such as `/login` to `index.html`. The `type: web` plus `runtime: static` combination is Render's Blueprint syntax for a Static Site; there is no server start command.
+
+Render does not convert an existing Node Web Service to a Static Site in place. Keep the current `whales-exchange-simulator-cals` service while bringing up the new site:
+
+1. Push the Blueprint change and sync the Blueprint, or create a new Static Site in the Render Dashboard from this repository and branch. If syncing, inspect the proposed changes and proceed only if Render adds `whales-exchange-frontend` as a Static Site without removing the existing service.
+2. On the new static site's **Environment** page, set these build variables. `sync: false` keeps their values out of this repository; when adding a service to an existing Blueprint, Render may require entering them in the dashboard.
 
 | Variable | Value |
 | --- | --- |
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | The project's public publishable/anon key |
+
+3. Deploy and verify the new site's URL, including direct refreshes of `/register`, `/login`, and `/dashboard`, plus Supabase sign-in and session restoration. Once it is verified, move any custom domain to the new static site. Retire the old Node service separately only when you are certain it is no longer needed; this repository change does not delete it.
 
 Other static hosts can use the same build command and publish directory; configure an SPA fallback to `/index.html` if the host does not read `public/_redirects`.
 
