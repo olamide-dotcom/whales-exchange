@@ -5,6 +5,13 @@ import { apiRequest } from '../services/api'
 import { useWalletSummary } from '../services/useWalletSummary'
 
 type DepositAddress = { id: string; assetCode: string; assetName: string; network: string; address: string }
+type DepositRequestResult = {
+  id: string
+  assetCode: string
+  amount: string
+  status: 'PENDING'
+  message: string
+}
 type SetupState = 'loading' | 'requesting' | 'waiting' | 'ready' | 'error'
 
 const assets = ['USDT', 'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX']
@@ -163,7 +170,7 @@ export default function DepositPage() {
     setError('')
     setSubmitting(true)
     try {
-      const result = await apiRequest<{ message: string }>('/wallets/deposits/request', {
+      const result = await apiRequest<DepositRequestResult>('/wallets/deposits/request', {
         method: 'POST',
         body: JSON.stringify({ assetCode, network, amount: Number(amount), txHash }),
       })
