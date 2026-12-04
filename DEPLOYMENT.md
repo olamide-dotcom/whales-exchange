@@ -1,80 +1,57 @@
-# Hosting the exchange
+# Deploy the simulator with Supabase
 
-The app has three parts for account creation and login to work:
+The website is a static React app. Supabase provides hosted login and the shared database functions for accounts, wallets, deposits, withdrawals, trading, and administrator changes. There is no NestJS/Node API server to deploy or keep running.
 
-1. The React website.
-2. The NestJS API in `server/`.
-3. A persistent PostgreSQL database.
+## Vercel deployment
 
-The website and API can run together as one web service, while Supabase stores the account and wallet data. Hosting only the React `dist/` folder is not enough: the API creates accounts, checks passwords, stores sessions, and reads each user's wallet from PostgreSQL.
+The root [`vercel.json`](vercel.json) rewrites direct visits to React Router paths such as `/register`, `/login`, and `/wallet` to `index.html`. Vercel then lets the browser router render the requested page.
 
-## Supabase database with a hosted app
+Set the Vite build environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` in Vercel for the Production and Preview environments, then redeploy. Vite embeds these values during the build, so changing them requires a new deployment.
 
-The repository includes `render.yaml` to deploy the website and NestJS API together. Supabase provides the PostgreSQL database. The API uses Prisma to connect to it; the browser never receives the database password.
+## 1. Prepare Supabase
 
-This keeps the app's existing login and exchange API, but stores their data in Supabase Postgres. Supabase Auth is not enabled in this setup, and no Supabase browser key is needed. Render is only used to run the web app and API; the database is on Supabase.
+1. Create or open a Supabase project.
+2. In the Supabase dashboard, open **SQL Editor** and run the complete file [`supabase/migrations/20261204000000_exchange.sql`](supabase/migrations/20261204000000_exchange.sql). It creates the simulator tables, row access rules, signup trigger, and database functions. New accounts receive 10,000 virtual USDT.
+3. Under **Authentication → Providers**, enable Email and Password. For immediate registration and login without an email round trip, turn off email confirmation. If confirmation stays on, users must click the email link and then sign in.
+4. Under **Authentication → URL Configuration**, set the Site URL to your deployed site URL. Add the production URL and `http://localhost:5173/**` to the allowed redirect URLs. The Site URL is used for confirmation links.
+5. Copy the project URL and the public publishable/anon key from the project API settings. The browser needs these two values; never put a Supabase secret or service-role key in the website.
 
-1. Create a Supabase project and set its database password.
-2. In the Supabase dashboard, open **Connect** and copy the **Session pooler** connection string. If it contains `[YOUR-PASSWORD]`, replace that with the database password you set. Use port `5432`; Supabase documents Session pooler for persistent backends that need IPv4 connectivity. See [Supabase's connection guide](https://supabase.com/docs/guides/database/connecting-to-postgres).
-3. Push the project to a GitHub repository.
-4. In Render, create a Blueprint and select that repository. When prompted for `DATABASE_URL`, paste the Supabase Session pooler connection string. Keep this value private.
-5. Deploy the Blueprint, then open the service URL Render provides. The service runs the Prisma migrations on Supabase before starting the app.
+If an Auth account was created before the exchange migration was installed, run [`supabase/repair-existing-users.sql`](supabase/repair-existing-users.sql) once after the main migration. It creates missing profile/wallet rows without overwriting existing balances.
 
-Supabase's Free projects can pause after a week with low activity; a paused project can be resumed from the Supabase dashboard. For an always-available site, Supabase says projects on paid plans are not paused for inactivity. See [Supabase's project pausing guide](https://supabase.com/docs/guides/platform/free-project-pausing). Render's free web service can also take about a minute to wake after 15 minutes without traffic; use a paid web plan to avoid that sleep behavior. See [Render's free plan limits](https://render.com/docs/free).
+## 2. Deploy the website
 
-## Manual hosting (alternative)
-
-Use these steps if you are not using the included Render Blueprint.
-
-### 1. Create the production database
-
-Create a PostgreSQL database with your database host and copy its connection URL. Keep the URL private.
-
-### 2. Deploy the API
-
-Configure the API host to use the `server/` folder. Install both production and development packages for the build, then use:
-
-- Build command: `npm ci --include=dev && npx prisma generate && npm run build`
-- Migration command, before the first start: `npx prisma migrate deploy`
-- Start command: `npm run start`
-- Optional health-check path: `/api/health`
-
-Set these environment variables on the API host:
+The included [`render.yaml`](render.yaml) deploys only the static site and rewrites client-side routes such as `/login` to `index.html`. Push the repository to GitHub, create a Render Blueprint from it, and provide these values when prompted:
 
 | Variable | Value |
 | --- | --- |
-| `DATABASE_URL` | Supabase Session pooler connection URL (port `5432`) |
-| `JWT_SECRET` | Private random value, at least 32 characters |
-| `NODE_ENV` | `production` |
-| `FRONTEND_ORIGINS` | Exact website origin, for example `https://app.example.com` |
-| `COOKIE_SAME_SITE` | `lax` when website and API share a domain; `none` for different domains |
-| `PORT` | Use the port assigned by the API host |
+| `VITE_SUPABASE_URL` | Your Supabase project URL |
+| `VITE_SUPABASE_ANON_KEY` | The project's public publishable/anon key |
 
-For multiple website origins, separate them with commas. Use HTTPS for both deployed services. Cross-domain cookies require `COOKIE_SAME_SITE=none`; custom domains on the same parent domain are generally more reliable with browser cookie settings.
+Render builds with `npm ci && npm run build` and publishes `dist/`. Other static hosts can use that same build command and publish directory; configure an SPA fallback to `/index.html` if the host does not read `public/_redirects`.
 
-### 3. Deploy the website
+For local development, copy [`.env.production.example`](.env.production.example) to `.env.local`, replace the two example values, and run:
 
-Build the project root as a static Vite site:
-
-- Build command: `npm ci && npm run build`
-- Publish directory: `dist`
-- Build environment variable: `VITE_API_BASE_URL=https://api.example.com/api`
-- Configure the static host to send unknown page paths such as `/login` and `/register` to `index.html`. The included `public/_redirects` file provides this fallback on hosts that support Netlify-style redirects.
-
-Replace `https://api.example.com` with the API's real HTTPS address. Vite embeds this value when it builds the website. Redeploy the website after changing it.
-
-If the frontend host can proxy `/api` to the API, you can keep `VITE_API_BASE_URL=/api`; this keeps sign-in cookies on the website's own origin. In that setup, set `FRONTEND_ORIGINS` to the website origin on the API.
-
-### 4. Create the first administrator
-
-Register your own account on the deployed website. Then run this once against the production database from the API project:
-
-```sh
-npm run admin:grant -- your-email@example.com
+```powershell
+npm ci
+npm run dev
 ```
 
-Sign out and back in to show the administrator page.
+The site's authentication and shared actions communicate directly with Supabase. The `server/` folder contains the previous API implementation and is not part of this deployment.
 
-## Account storage
+## 3. Enable the administrator account
 
-Accounts, password hashes, sessions, profiles, wallets, and transactions are stored in PostgreSQL. The deployment must use a persistent database. The migrations in `server/prisma/migrations/` create and update the tables needed by the current app. Run `npx prisma migrate deploy` again during a later API deployment whenever a new migration is added.
+Create your account through the site and sign in once. In Supabase **SQL Editor**, grant administrator access to that exact account email:
+
+```sql
+update public.profiles
+set is_admin = true
+where email = lower('your-email@example.com');
+```
+
+Sign out and back in. Admin status is stored in Supabase, and admin database functions check that flag on every request. Regular users cannot edit it through the site.
+
+## What the simulator stores
+
+Supabase stores account profiles and shared simulated wallet data, so users can sign in on another device and administrators can update addresses, deposits, and displayed prices. Database functions apply deposit approvals and trading balance changes atomically. The app still uses virtual funds only: it does not verify blockchain transfers, accept payments, or send cryptocurrency.
+
+If you change the database setup later, make the SQL changes in Supabase SQL Editor and keep the migration file in the repository as the deployment record.

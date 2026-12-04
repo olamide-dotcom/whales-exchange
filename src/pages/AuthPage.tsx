@@ -11,6 +11,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
   const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const isRegister = mode === 'register'
 
@@ -22,6 +23,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setError('')
+    setNotice('')
     if (isRegister && password !== confirmPassword) {
       setError('The passwords do not match.')
       return
@@ -29,8 +31,15 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
 
     setSubmitting(true)
     try {
-      if (isRegister) await register(email, password)
-      else await login(email, password)
+      if (isRegister) {
+        const signedIn = await register(email, password)
+        if (!signedIn) {
+          setNotice('Account created. Check your email for the confirmation link, then sign in here.')
+          setPassword('')
+          setConfirmPassword('')
+          return
+        }
+      } else await login(email, password)
       navigate(returnTo, { replace: true })
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : 'Unable to complete that request.')
@@ -91,6 +100,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             </label>
           )}
           {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
+          {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
           <button
             disabled={submitting}
             className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:cursor-wait disabled:opacity-60"

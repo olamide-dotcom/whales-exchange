@@ -1,15 +1,16 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { apiRequest, ApiError } from './api'
+import { apiRequest } from './api'
 import { clearEngine } from './tradingEngine'
 import { applyUserPriceOverrides } from './marketFeed'
+import { getSignedInUser, signIn, signOut, signUp, type SignedInUser } from './supabase'
 
-export type AuthUser = { id: string; email: string; isAdmin: boolean }
+export type AuthUser = SignedInUser
 
 type AuthContextValue = {
   user: AuthUser | null
   loading: boolean
   login: (email: string, password: string) => Promise<void>
-  register: (email: string, password: string) => Promise<void>
+  register: (email: string, password: string) => Promise<boolean>
   logout: () => Promise<void>
 }
 
@@ -31,14 +32,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     let active = true
     async function restoreSession() {
       try {
-        const currentUser = await apiRequest<AuthUser>('/auth/me')
-        await syncUserPriceOverrides()
+        const currentUser = await getSignedInUser()
+        if (currentUser) await syncUserPriceOverrides()
         if (active) setUser(currentUser)
       } catch (error: unknown) {
-        if (active && !(error instanceof ApiError && error.status === 401)) {
-          console.error('Unable to restore the exchange session', error)
-        }
-        applyUserPriceOverrides({})
+        if (active) console.error('Unable to restore the exchange session', error)
         if (active) setUser(null)
       } finally {
         if (active) setLoading(false)
@@ -58,26 +56,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     user,
     loading,
     async login(email, password) {
-      const result = await apiRequest<{ user: AuthUser }>('/auth/login', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
-      })
+      const signedIn = await signIn(email, password)
       clearEngine()
       await syncUserPriceOverrides()
-      setUser(result.user)
+      setUser(signedIn)
     },
     async register(email, password) {
-      const result = await apiRequest<{ user: AuthUser }>('/auth/register', {
-        method: 'POST',
-        body: JSON.stringify({ email, password }),
-      })
+      const signedIn = await signUp(email, password)
+      if (!signedIn) return false
       clearEngine()
       await syncUserPriceOverrides()
-      setUser(result.user)
+      setUser(signedIn)
+      return true
     },
     async logout() {
       try {
-        await apiRequest('/auth/logout', { method: 'POST' })
+        await signOut()
       } finally {
         clearEngine()
         applyUserPriceOverrides({})
