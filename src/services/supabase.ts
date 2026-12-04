@@ -12,8 +12,12 @@ const projectUrl = import.meta.env.VITE_SUPABASE_URL?.replace(/\/$/, '')
 const publicKey = import.meta.env.VITE_SUPABASE_ANON_KEY
 let refreshInFlight: Promise<SupabaseSession | null> | null = null
 
+export function isSupabaseConfigured() {
+  return Boolean(projectUrl && publicKey)
+}
+
 function config() {
-  if (!projectUrl || !publicKey) {
+  if (!isSupabaseConfigured()) {
     throw new Error('Supabase is not configured. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in the site environment, then rebuild.')
   }
   return { projectUrl, publicKey }

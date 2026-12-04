@@ -86,6 +86,14 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
         p_network: body.network, p_address: body.address,
       })
     }
+    const adminBalancesMatch = pathname.match(/^\/admin\/users\/([^/]+)\/balances$/)
+    if (method === 'GET' && adminBalancesMatch) return await rpc<T>('admin_user_balances', { p_user_id: decodeURIComponent(adminBalancesMatch[1]) })
+    const adminBalanceMatch = pathname.match(/^\/admin\/users\/([^/]+)\/balances\/([^/]+)$/)
+    if (method === 'PUT' && adminBalanceMatch) {
+      return await rpc<T>('admin_set_user_balance', {
+        p_user_id: decodeURIComponent(adminBalanceMatch[1]), p_asset_code: decodeURIComponent(adminBalanceMatch[2]), p_amount: body.amount,
+      })
+    }
     const adminPricesMatch = pathname.match(/^\/admin\/users\/([^/]+)\/price-overrides$/)
     if (method === 'GET' && adminPricesMatch) return await rpc<T>('admin_user_prices', { p_user_id: decodeURIComponent(adminPricesMatch[1]) })
     const adminPriceMatch = pathname.match(/^\/admin\/users\/([^/]+)\/price-overrides\/([^/]+)$/)

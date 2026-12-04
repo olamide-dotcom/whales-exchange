@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Check, Copy, RefreshCw, ShieldCheck, SlidersHorizontal, WalletCards, X } from 'lucide-react'
+import { Check, Coins, Copy, RefreshCw, ShieldCheck, SlidersHorizontal, WalletCards, X } from 'lucide-react'
 import { useAuth } from '../services/AuthContext'
 import { apiRequest } from '../services/api'
 
@@ -33,6 +33,7 @@ type WalletSetupRequest = {
   requestedAt: string
 }
 type Address = { id: string; assetCode: string; assetName: string; network: string; address: string; updatedAt: string }
+type UserBalance = { assetCode: string; assetName: string; available: string; locked: string }
 type PriceOverride = { assetCode: string; price: string; updatedAt: string }
 type Summary = { totalUsers: number; pendingKyc: number; pendingDeposits: number; rejectedDeposits: number }
 
@@ -40,6 +41,7 @@ const assets = ['USDT', 'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX'
 const tabs = [
   { key: 'deposits', label: 'Deposit review', icon: WalletCards },
   { key: 'walletSetup', label: 'Wallet setup', icon: ShieldCheck },
+  { key: 'balances', label: 'User balances', icon: Coins },
   { key: 'addresses', label: 'User addresses', icon: Copy },
   { key: 'prices', label: 'User prices', icon: SlidersHorizontal },
 ] as const
@@ -59,10 +61,12 @@ export default function AdminPage() {
   const [selectedUserId, setSelectedUserId] = useState('')
   const [addresses, setAddresses] = useState<Address[]>([])
   const [overrides, setOverrides] = useState<PriceOverride[]>([])
+  const [balances, setBalances] = useState<UserBalance[]>([])
   const [assetCode, setAssetCode] = useState('USDT')
   const [network, setNetwork] = useState('')
   const [address, setAddress] = useState('')
   const [price, setPrice] = useState('')
+  const [balanceAmount, setBalanceAmount] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
@@ -109,14 +113,22 @@ export default function AdminPage() {
   }, [user?.isAdmin, refreshDashboard])
 
   useEffect(() => {
-    if (!selectedUserId || (tab !== 'addresses' && tab !== 'prices')) {
+    if (!selectedUserId || (tab !== 'addresses' && tab !== 'prices' && tab !== 'balances')) {
       setAddresses([])
       setOverrides([])
+      setBalances([])
       return
     }
     let active = true
     setAddresses([])
     setOverrides([])
+    setBalances([])
+    if (tab === 'balances') {
+      apiRequest<UserBalance[]>(`/admin/users/${selectedUserId}/balances`)
+        .then((nextBalances) => { if (active) setBalances(nextBalances) })
+        .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load user balances') })
+      return () => { active = false }
+    }
     Promise.all([
       apiRequest<Address[]>(`/admin/users/${selectedUserId}/deposit-addresses`),
       apiRequest<PriceOverride[]>(`/admin/users/${selectedUserId}/price-overrides`),
@@ -200,6 +212,27 @@ export default function AdminPage() {
     }
   }
 
+  async function saveBalance(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedUserId) return
+    setBusy(true)
+    setError('')
+    setNotice('')
+    try {
+      const saved = await apiRequest<UserBalance>(`/admin/users/${selectedUserId}/balances/${assetCode}`, {
+        method: 'PUT',
+        body: JSON.stringify({ amount: Number(balanceAmount) }),
+      })
+      setBalances((current) => [...current.filter((item) => item.assetCode !== saved.assetCode), saved].sort((a, b) => a.assetCode.localeCompare(b.assetCode)))
+      setBalanceAmount('')
+      setNotice(`${saved.assetCode} available simulated balance set for ${selectedUser?.email ?? 'user'}. The adjustment is recorded in wallet activity.`)
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not update user balance')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   async function clearPrice(asset: string) {
     if (!selectedUserId) return
     setBusy(true)
@@ -245,7 +278,7 @@ export default function AdminPage() {
       {notice && <p role="status" className="rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400">{notice}</p>}
       {error && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">{error}</p>}
 
-      <nav className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+      <nav className="grid gap-3 md:grid-cols-2 xl:grid-cols-5">
         {tabs.map((item) => <button key={item.key} onClick={() => setTab(item.key)} className={`inline-flex items-center justify-center gap-2 rounded-xl px-4 py-3 text-sm font-semibold ${tab === item.key ? 'bg-gradient-to-r from-amber-400 to-yellow-500 text-slate-950' : 'border border-slate-200 bg-white text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200'}`}><item.icon size={16} />{item.label}{item.key === 'deposits' && deposits.length > 0 && <span className="rounded-full bg-rose-500 px-2 py-0.5 text-xs text-white">{deposits.length}</span>}{item.key === 'walletSetup' && walletSetups.length > 0 && <span className="rounded-full bg-sky-500 px-2 py-0.5 text-xs text-white">{walletSetups.length}</span>}</button>)}
       </nav>
 
@@ -266,7 +299,7 @@ export default function AdminPage() {
         </article>)}
       </section>}
 
-      {(tab === 'addresses' || tab === 'prices') && <section className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
+      {(tab === 'addresses' || tab === 'prices' || tab === 'balances') && <section className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <div className={`${panel} space-y-4`}>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Choose user account</h2>
           <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} className={input} placeholder="Search by name or email" aria-label="Search users by name or email" />
@@ -286,7 +319,7 @@ export default function AdminPage() {
             <button disabled={busy || !selectedUserId} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50 sm:col-span-2">{busy ? 'Saving…' : 'Save address for user'}</button>
           </form>
           <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Assigned addresses</h3>{addresses.map((item) => <div key={item.id} className="rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><div className="flex items-center justify-between text-xs text-slate-500"><span>{item.assetCode} · {item.network}</span><button onClick={() => { void navigator.clipboard.writeText(item.address) }} aria-label="Copy address" className="inline-flex items-center gap-1 text-amber-600"><Copy size={13} /> Copy</button></div><p className="mt-2 break-all font-mono text-xs text-slate-800 dark:text-slate-200">{item.address}</p></div>)}{addresses.length === 0 && <p className="text-sm text-slate-500">No address assigned to this user.</p>}</div>
-        </div> : <div className={`${panel} space-y-5`}>
+        </div> : tab === 'prices' ? <div className={`${panel} space-y-5`}>
           <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Set displayed coin price</h2><p className="mt-1 text-sm text-slate-500">This override applies only to the selected user. Leave the override cleared to use the public market feed.</p></div>
           <form onSubmit={savePrice} className="grid gap-3 sm:grid-cols-[0.7fr_1fr_auto] sm:items-end">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Asset<select required value={assetCode} onChange={(event) => setAssetCode(event.target.value)} className={`${input} mt-2`}>{assets.filter((asset) => asset !== 'USDT').map((asset) => <option key={asset}>{asset}</option>)}</select></label>
@@ -294,6 +327,14 @@ export default function AdminPage() {
             <button disabled={busy || !selectedUserId} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'Saving…' : 'Set price'}</button>
           </form>
           <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Current overrides</h3>{overrides.map((item) => <div key={item.assetCode} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><span className="font-semibold text-slate-900 dark:text-white">{item.assetCode}</span><span className="text-sm text-slate-600 dark:text-slate-300">${Number(item.price).toLocaleString('en-US', { maximumFractionDigits: 8 })}</span><button disabled={busy} onClick={() => void clearPrice(item.assetCode)} className="text-xs font-semibold text-rose-500 disabled:opacity-50">Restore market price</button></div>)}{overrides.length === 0 && <p className="text-sm text-slate-500">No per-user price overrides.</p>}</div>
+        </div> : <div className={`${panel} space-y-5`}>
+          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Set user available balance</h2><p className="mt-1 text-sm text-slate-500">Set the selected user's simulated available amount for an asset. Locked funds stay reserved. Every change is written to wallet activity.</p></div>
+          <form onSubmit={saveBalance} className="grid gap-3 sm:grid-cols-[0.7fr_1fr_auto] sm:items-end">
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Asset<select required value={assetCode} onChange={(event) => setAssetCode(event.target.value)} className={`${input} mt-2`}>{assets.map((asset) => <option key={asset}>{asset}</option>)}</select></label>
+            <label className="text-sm font-medium text-slate-700 dark:text-slate-200">New available amount<input required type="number" min="0" max="1000000000000" step="0.00000001" value={balanceAmount} onChange={(event) => setBalanceAmount(event.target.value)} className={`${input} mt-2`} placeholder="0.00" /></label>
+            <button disabled={busy || !selectedUserId || balanceAmount === ''} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'Saving…' : 'Set balance'}</button>
+          </form>
+          <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Current wallet balances</h3>{balances.map((item) => <div key={item.assetCode} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><div><span className="font-semibold text-slate-900 dark:text-white">{item.assetCode}</span><span className="ml-2 text-xs text-slate-500">{item.assetName}</span></div><div className="text-right text-sm text-slate-600 dark:text-slate-300"><span>{Number(item.available).toLocaleString('en-US', { maximumFractionDigits: 8 })} available</span><span className="ml-3 text-xs text-slate-500">{Number(item.locked).toLocaleString('en-US', { maximumFractionDigits: 8 })} locked</span></div></div>)}{balances.length === 0 && <p className="text-sm text-slate-500">No asset balances exist for this user's spot wallet yet.</p>}</div>
         </div>}
       </section>}
     </div>

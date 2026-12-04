@@ -18,6 +18,8 @@ Set the Vite build environment variables `VITE_SUPABASE_URL` and `VITE_SUPABASE_
 
 If an Auth account was created before the exchange migration was installed, run [`supabase/repair-existing-users.sql`](supabase/repair-existing-users.sql) once after the main migration. It creates missing profile/wallet rows without overwriting existing balances.
 
+To add the administrator's per-user balance editor, run [`supabase/migrations/20261204120000_admin_balance_management.sql`](supabase/migrations/20261204120000_admin_balance_management.sql) in the Supabase SQL Editor after the main exchange migration. The new functions check the administrator role in the database and write balance changes to the wallet ledger.
+
 ## 2. Deploy the website to Render
 
 The included [`render.yaml`](render.yaml) defines a **new static site** named `whales-exchange-frontend`. It builds with `npm install && npm run build`, publishes `dist/`, and rewrites client-side routes such as `/login` to `index.html`. The `type: web` plus `runtime: static` combination is Render's Blueprint syntax for a Static Site; there is no server start command.

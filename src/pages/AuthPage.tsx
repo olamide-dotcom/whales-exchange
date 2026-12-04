@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { Link, Navigate, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../services/AuthContext'
+import { isSupabaseConfigured } from '../services/supabase'
 
 export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const { user, loading, login, register } = useAuth()
@@ -14,6 +15,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
   const [notice, setNotice] = useState('')
   const [submitting, setSubmitting] = useState(false)
   const isRegister = mode === 'register'
+  const authenticationReady = isSupabaseConfigured()
 
   if (loading) {
     return <div className="grid min-h-screen place-items-center bg-slate-950 text-sm text-slate-300">Loading your exchange account…</div>
@@ -101,8 +103,9 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           )}
           {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
           {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
+          {!authenticationReady && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">Account access is not configured for this deployment. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Render, then rebuild the site.</p>}
           <button
-            disabled={submitting}
+            disabled={submitting || !authenticationReady}
             className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:cursor-wait disabled:opacity-60"
           >
             {submitting ? 'Please wait…' : isRegister ? 'Create account' : 'Sign in'}
