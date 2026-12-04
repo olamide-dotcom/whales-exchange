@@ -20,14 +20,14 @@ If an Auth account was created before the exchange migration was installed, run 
 
 ## 2. Deploy the website
 
-The included [`render.yaml`](render.yaml) deploys only the static site and rewrites client-side routes such as `/login` to `index.html`. Push the repository to GitHub, create a Render Blueprint from it, and provide these values when prompted:
+The included [`render.yaml`](render.yaml) declares `whales-exchange-simulator-cals` as a static site and rewrites client-side routes such as `/login` to `index.html`. Its build command is `npm install && npm run build`, and it publishes `dist/`. Sync the existing Render Blueprint and provide these values if Render prompts for them:
 
 | Variable | Value |
 | --- | --- |
 | `VITE_SUPABASE_URL` | Your Supabase project URL |
 | `VITE_SUPABASE_ANON_KEY` | The project's public publishable/anon key |
 
-Render builds with `npm ci && npm run build` and publishes `dist/`. Other static hosts can use that same build command and publish directory; configure an SPA fallback to `/index.html` if the host does not read `public/_redirects`.
+Other static hosts can use the same build command and publish directory; configure an SPA fallback to `/index.html` if the host does not read `public/_redirects`.
 
 For local development, copy [`.env.production.example`](.env.production.example) to `.env.local`, replace the two example values, and run:
 
