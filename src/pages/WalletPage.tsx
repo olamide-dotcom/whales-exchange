@@ -28,7 +28,7 @@ export default function WalletPage() {
               <span className="text-4xl font-black text-slate-900 dark:text-white">{loading ? '—' : `$${money(totalValue)}`}</span>
               <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Portfolio value</span>
             </div>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Balances shown here do not represent real funds. Withdrawals are not sent to external wallets.</p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Wallet Balance refresh automaticaly.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
