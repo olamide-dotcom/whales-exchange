@@ -25,16 +25,16 @@ export default function WithdrawPage() {
     setError('')
     setSubmitting(true)
     try {
-      const result = await apiRequest<{ message: string }>('/wallets/withdrawals/simulate', {
+      await apiRequest<{ message: string }>('/wallets/withdrawals/simulate', {
         method: 'POST',
         body: JSON.stringify({ assetCode, amount: Number(amount), destination }),
       })
       await refresh()
-      setMessage(result.message)
+      setMessage(`${assetCode} withdrawal recorded. No assets were sent to an external wallet.`)
       setAmount('')
       setDestination('')
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not complete simulated withdrawal')
+      setError(caught instanceof Error ? caught.message : 'Could not complete withdrawal')
     } finally {
       setSubmitting(false)
     }
@@ -45,8 +45,8 @@ export default function WithdrawPage() {
       <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Wallet · Simulated</p>
-            <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Withdraw practice funds</h1>
+            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Wallet · Withdraw</p>
+            <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Withdraw funds</h1>
           </div>
           <Link to="/wallet" className="rounded-xl border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700 dark:border-slate-700 dark:text-slate-200">Back to wallet</Link>
         </div>
@@ -73,24 +73,20 @@ export default function WithdrawPage() {
             </div>
           </label>
           <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-            Destination label
-            <input required minLength={3} maxLength={120} value={destination} onChange={(event) => setDestination(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 outline-none dark:border-slate-700 dark:bg-slate-950" placeholder="For example: my practice wallet" />
+            Destination wallet address
+            <input required minLength={3} maxLength={120} value={destination} onChange={(event) => setDestination(event.target.value)} className="mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 outline-none dark:border-slate-700 dark:bg-slate-950" placeholder="Enter destination wallet address" />
           </label>
-          <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 text-sm dark:border-slate-700 dark:bg-slate-950">
-            <div className="flex items-center justify-between"><span className="text-slate-500">Network</span><span className="font-semibold text-slate-800 dark:text-slate-100">Simulation</span></div>
-            <div className="mt-2 flex items-center justify-between"><span className="text-slate-500">Fee</span><span className="font-semibold text-emerald-500">None</span></div>
-          </div>
           {message && <p role="status" className="flex items-center gap-2 rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-600 dark:text-emerald-400"><CheckCircle2 size={17} />{message}</p>}
           {error && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">{error}</p>}
           <button disabled={submitting || balanceLoading} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-60">
-            <ArrowUpFromLine size={17} />{submitting ? 'Processing…' : 'Complete simulated withdrawal'}
+            <ArrowUpFromLine size={17} />{submitting ? 'Processing…' : 'Withdraw funds'}
           </button>
         </form>
 
         <aside className="h-fit rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm leading-6 text-slate-700 dark:text-slate-300">
-          <h2 className="font-bold text-amber-600 dark:text-amber-300">Practice withdrawal</h2>
-          <p className="mt-3">The amount will be deducted from your available simulated balance and added to your account history.</p>
-          <p className="mt-3">The destination is a label for your practice record. No real address or payment is used, and no assets leave the simulator.</p>
+          <h2 className="font-bold text-amber-600 dark:text-amber-300">Withdrawal details</h2>
+          <p className="mt-3">The amount will be deducted from the balance shown on your account and added to your wallet activity.</p>
+          <p className="mt-3">This action does not send cryptocurrency to the destination address.</p>
         </aside>
       </div>
     </div>

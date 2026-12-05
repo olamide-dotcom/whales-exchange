@@ -22,13 +22,13 @@ export default function WalletPage() {
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
         <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
           <div>
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Personal simulation wallet</p>
+            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Account wallet</p>
             <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Portfolio overview</h1>
             <div className="mt-5 flex items-end gap-3">
               <span className="text-4xl font-black text-slate-900 dark:text-white">{loading ? '—' : `$${money(totalValue)}`}</span>
-              <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Virtual balance</span>
+              <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Portfolio value</span>
             </div>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Balances are saved to your account. No real assets move.</p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Balances shown here do not represent real funds. Withdrawals are not sent to external wallets.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
@@ -67,18 +67,18 @@ export default function WalletPage() {
           <Link to="/wallet/deposit" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500"><ArrowDown size={18} /></span>
             <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Request deposit</span>
-            <span className="mt-1 block text-xs text-slate-500">Administrator review required</span>
+            <span className="mt-1 block text-xs text-slate-500">Review required</span>
           </Link>
           <Link to="/wallet/withdraw" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-500/10 text-rose-500"><ArrowUp size={18} /></span>
-            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Withdraw practice funds</span>
-            <span className="mt-1 block text-xs text-slate-500">Simulated withdrawal</span>
+            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Withdraw funds</span>
+            <span className="mt-1 block text-xs text-slate-500">Withdrawal details</span>
           </Link>
         </div>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent simulated transactions</h2><span className="text-xs text-slate-500">Last 20</span></div>
+        <div className="mb-4 flex items-center justify-between"><h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent transactions</h2><span className="text-xs text-slate-500">Last 20</span></div>
         <div className="overflow-x-auto rounded-2xl border border-slate-200 dark:border-slate-800">
           <table className="min-w-full text-left text-sm">
             <thead className="bg-slate-50 text-slate-500 dark:bg-slate-950/80 dark:text-slate-400"><tr><th className="px-4 py-3">Type</th><th className="px-4 py-3">Asset</th><th className="px-4 py-3">Amount</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Date</th></tr></thead>
@@ -92,7 +92,7 @@ export default function WalletPage() {
                   <td className="whitespace-nowrap px-4 py-3 text-slate-500 dark:text-slate-400">{new Date(activity.createdAt).toLocaleString()}</td>
                 </tr>
               ))}
-              {(!summary || summary.activity.length === 0) && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Your simulated deposits and withdrawals will appear here.</td></tr>}
+              {(!summary || summary.activity.length === 0) && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Your deposits and withdrawals will appear here.</td></tr>}
             </tbody>
           </table>
         </div>

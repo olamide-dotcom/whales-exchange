@@ -111,5 +111,21 @@ begin
 end;
 $$;
 
+drop policy if exists "users read own addresses" on public.deposit_addresses;
+create policy "users read ready own addresses" on public.deposit_addresses
+for select to authenticated
+using (
+  public.is_exchange_admin()
+  or (
+    user_id = auth.uid()
+    and exists (
+      select 1 from public.wallet_setup_requests r
+      where r.user_id = deposit_addresses.user_id
+        and r.asset_code = deposit_addresses.asset_code
+        and r.status = 'READY'
+    )
+  )
+);
+
 revoke all on function public.wallet_setup_status(text) from public, anon;
 grant execute on function public.wallet_setup_status(text) to authenticated;

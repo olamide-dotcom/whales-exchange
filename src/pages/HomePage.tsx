@@ -1,7 +1,7 @@
 import { ArrowDownToLine, ArrowUpFromLine, ChartCandlestick, CircleUserRound, RefreshCw, WalletCards } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../services/AuthContext'
-import { fmtChange, fmtPrice, getTicker, getTickers, getSourceLabel, TRACKED_MARKETS } from '../services/marketFeed'
+import { fmtChange, fmtPrice, getTicker, getTickers, TRACKED_MARKETS } from '../services/marketFeed'
 import { useLiveTick } from '../services/useLiveTick'
 import { useWalletSummary } from '../services/useWalletSummary'
 
@@ -26,13 +26,13 @@ export default function HomePage() {
         <div>
           <p className="text-sm text-slate-500 dark:text-slate-400">Signed in as {user?.email}</p>
           <h1 className="mt-1 text-2xl font-black text-slate-900 dark:text-white">Your account dashboard</h1>
-          <p className="mt-3 text-sm text-slate-500">Total practice portfolio value</p>
+          <p className="mt-3 text-sm text-slate-500">Estimated portfolio value</p>
           <p className="mt-1 text-3xl font-black text-amber-600 dark:text-amber-300">{loading ? 'Loading...' : `$${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`}</p>
           <p className="mt-1 text-xs text-slate-500">Available USDT: {loading ? '...' : `$${availableUsdt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link to="/wallet/deposit" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-sm font-bold text-slate-950"><ArrowDownToLine size={16} /> Request deposit</Link>
-          <Link to="/wallet/withdraw" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><ArrowUpFromLine size={16} /> Withdraw practice funds</Link>
+          <Link to="/wallet/withdraw" className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><ArrowUpFromLine size={16} /> Withdraw funds</Link>
           <button onClick={() => void refresh()} className="inline-flex items-center gap-2 rounded-xl border border-slate-300 px-4 py-2.5 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><RefreshCw size={15} /> Refresh</button>
         </div>
       </section>
@@ -41,15 +41,15 @@ export default function HomePage() {
 
       <div className="grid gap-4 sm:grid-cols-3">
         {[
-          { title: 'Spot trading', text: 'Place simulated market and limit orders.', path: '/trade', icon: ChartCandlestick },
-          { title: 'Futures trading', text: 'Open and manage simulated leveraged positions.', path: '/futures', icon: ChartCandlestick },
+          { title: 'Spot trading', text: 'Place market and limit orders.', path: '/trade', icon: ChartCandlestick },
+          { title: 'Futures trading', text: 'Open and manage leveraged positions.', path: '/futures', icon: ChartCandlestick },
           { title: 'Account details', text: 'Save your personal profile information.', path: '/profile', icon: CircleUserRound },
         ].map((item) => <Link key={item.title} to={item.path} className={`${panel} group transition hover:border-amber-400`}><item.icon size={19} className="text-amber-500" /><h2 className="mt-4 font-bold text-slate-900 dark:text-white">{item.title}</h2><p className="mt-1 text-sm text-slate-500">{item.text}</p></Link>)}
       </div>
 
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Market overview</h2><p className="mt-1 text-xs text-slate-500">{getSourceLabel()} · prices update when market data is available</p></div>
+          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Market overview</h2><p className="mt-1 text-xs text-slate-500">Reference prices only · updated when available</p></div>
           <Link to="/markets" className="text-sm font-semibold text-amber-600 dark:text-amber-400">All markets</Link>
         </div>
         <div className="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
@@ -65,13 +65,13 @@ export default function HomePage() {
 
       <section className={panel}>
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent wallet activity</h2><p className="mt-1 text-xs text-slate-500">Deposit requests remain pending until an administrator reviews them.</p></div>
+          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Recent wallet activity</h2><p className="mt-1 text-xs text-slate-500">Deposit requests remain pending until reviewed.</p></div>
           <Link to="/wallet" className="inline-flex items-center gap-2 text-sm font-semibold text-amber-600 dark:text-amber-400"><WalletCards size={16} /> Wallet</Link>
         </div>
         <div className="mt-4 divide-y divide-slate-200 dark:divide-slate-800">
           {summary?.activity.slice(0, 5).map((activity) => (
             <div key={activity.id} className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm">
-              <div><p className="font-semibold text-slate-800 dark:text-slate-100">{activity.type === 'DEPOSIT' ? 'Deposit request' : 'Simulated withdrawal'} · {activity.assetCode}</p><p className="text-xs text-slate-500">{new Date(activity.createdAt).toLocaleString()}</p></div>
+              <div><p className="font-semibold text-slate-800 dark:text-slate-100">{activity.type === 'DEPOSIT' ? 'Deposit request' : 'Withdrawal'} · {activity.assetCode}</p><p className="text-xs text-slate-500">{new Date(activity.createdAt).toLocaleString()}</p></div>
               <div className="flex items-center gap-3"><div className="text-right"><span className="font-medium text-slate-800 dark:text-slate-200">{Number(activity.amount).toLocaleString('en-US', { maximumFractionDigits: 8 })}</span>{activity.reviewNote && <p className="max-w-56 text-xs text-slate-500">{activity.reviewNote}</p>}</div><span className={`rounded-full px-2 py-1 text-[10px] font-semibold uppercase ${activity.status === 'PENDING' ? 'bg-amber-500/10 text-amber-500' : activity.status === 'REJECTED' ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>{activity.status}</span></div>
             </div>
           ))}
@@ -79,7 +79,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      <p className="text-center text-xs leading-5 text-slate-500">WHALES is a practice exchange simulator. Balances and trades use virtual funds. Deposit addresses are simulated, and no real asset transfers take place.</p>
+      <p className="text-center text-xs leading-5 text-slate-500">Balances and trade activity shown here do not represent real funds. Cryptocurrency transfers are not processed or verified on this site.</p>
     </div>
   )
 }
