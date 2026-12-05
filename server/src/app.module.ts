@@ -9,10 +9,8 @@ import { TradingModule } from './modules/trading/trading.module'
 import { P2PModule } from './modules/p2p/p2p.module'
 import { KycModule } from './modules/kyc/kyc.module'
 import { AdminModule } from './modules/admin/admin.module'
-import { HealthController } from './health.controller'
 
 @Module({
-  controllers: [HealthController],
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
     PrismaModule,

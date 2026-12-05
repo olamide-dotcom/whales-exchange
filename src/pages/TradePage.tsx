@@ -8,7 +8,6 @@ import {
   fmtCompact,
   fmtPrice,
   getTicker,
-  getSourceLabel,
   TRACKED_MARKETS,
   type BookLevel,
   type TapeTrade,
@@ -135,7 +134,7 @@ export default function TradePage() {
             <div className="rounded-xl border border-slate-200 px-3 py-2 text-slate-700 dark:border-slate-700 dark:text-slate-200">Last: {fmtPrice(price)}</div>
             <div className="rounded-xl border border-slate-200 px-3 py-2 text-slate-700 dark:border-slate-700 dark:text-slate-200">24H Vol: {fmtCompact(ticker?.volume ?? 0)}</div>
             <div className="rounded-xl bg-slate-900 px-3 py-2 text-[10px] font-bold tracking-wider text-emerald-400 dark:bg-white dark:text-emerald-600">
-              {getSourceLabel()}
+              Reference prices
             </div>
           </div>
         </div>
@@ -148,7 +147,7 @@ export default function TradePage() {
               <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <CandlestickChart size={16} />
                 <span>Realtime</span>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-200">Live price chart</span>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-200">Reference price chart</span>
               </div>
               <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <Activity size={16} />

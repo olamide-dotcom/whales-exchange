@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import { ArrowDownToLine, CheckCircle2, CircleAlert, Copy, Loader2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { apiRequest } from '../services/api'
@@ -12,7 +12,8 @@ type DepositRequestResult = {
   status: 'PENDING'
   message: string
 }
-type SetupState = 'loading' | 'requesting' | 'waiting' | 'ready' | 'error'
+type SetupStatus = 'NONE' | 'PENDING' | 'READY'
+type SetupState = 'loading' | 'idle' | 'requesting' | 'waiting' | 'ready' | 'error'
 
 const assets = ['USDT', 'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX']
 const input = 'mt-2 w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 outline-none dark:border-slate-700 dark:bg-slate-950'
@@ -24,7 +25,7 @@ export default function DepositPage() {
   const [assetCode, setAssetCode] = useState('USDT')
   const [network, setNetwork] = useState('')
   const [setupStatus, setSetupStatus] = useState<SetupState>('loading')
-  const [setupRetry, setSetupRetry] = useState(0)
+  const [setupRefresh, setSetupRefresh] = useState(0)
   const [amount, setAmount] = useState('')
   const [txHash, setTxHash] = useState('')
   const [submitting, setSubmitting] = useState(false)
@@ -34,87 +35,60 @@ export default function DepositPage() {
   const [depositStatus, setDepositStatus] = useState<'PENDING' | 'CONFIRMED' | 'REJECTED'>('PENDING')
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
-  const requestedAssets = useRef(new Set<string>())
-
   useEffect(() => {
     let active = true
-    apiRequest<DepositAddress[]>('/wallets/deposit-addresses')
-      .then((items) => {
-        if (active) setAddresses(items)
-      })
+    setAddressesLoading(true)
+    setSetupStatus('loading')
+    Promise.all([
+      apiRequest<DepositAddress[]>('/wallets/deposit-addresses'),
+      apiRequest<SetupStatus>(`/wallets/deposit-addresses/setup-status?assetCode=${encodeURIComponent(assetCode)}`),
+    ]).then(([items, status]) => {
+      if (!active) return
+      setAddresses(items)
+      const assigned = items.filter((item) => item.assetCode === assetCode)
+      if (status === 'READY' && assigned.length) {
+        setNetwork((current) => assigned.some((item) => item.network === current) ? current : assigned[0].network)
+        setSetupStatus('ready')
+      } else if (status === 'PENDING') {
+        setNetwork('')
+        setSetupStatus('waiting')
+      } else {
+        setNetwork('')
+        setSetupStatus('idle')
+      }
+    })
       .catch((caught) => {
         if (active) {
-          setError(caught instanceof Error ? caught.message : 'Could not load deposit addresses')
+          setError(caught instanceof Error ? caught.message : 'Could not load your deposit wallet')
           setSetupStatus('error')
         }
       })
       .finally(() => { if (active) setAddressesLoading(false) })
     return () => { active = false }
-  }, [])
-
-  useEffect(() => {
-    if (addressesLoading) return
-    const assetAddresses = addresses.filter((item) => item.assetCode === assetCode)
-    if (assetAddresses.length) {
-      setSetupStatus('ready')
-      setNetwork((current) => assetAddresses.some((item) => item.network === current) ? current : assetAddresses[0].network)
-      return
-    }
-
-    if (requestedAssets.current.has(assetCode)) {
-      setSetupStatus('waiting')
-      return
-    }
-
-    let active = true
-    requestedAssets.current.add(assetCode)
-    setSetupStatus('requesting')
-    setError('')
-    apiRequest<{ status: 'PENDING' | 'READY'; message: string }>('/wallets/deposit-addresses/setup-requests', {
-      method: 'POST',
-      body: JSON.stringify({ assetCode }),
-    }).then(async (result) => {
-      if (!active) return
-      setMessage(result.message)
-      if (result.status === 'READY') {
-        const items = await apiRequest<DepositAddress[]>('/wallets/deposit-addresses')
-        if (!active) return
-        setAddresses(items)
-        const assigned = items.filter((item) => item.assetCode === assetCode)
-        if (assigned.length) {
-          setNetwork(assigned[0].network)
-          setSetupStatus('ready')
-          return
-        }
-      }
-      setSetupStatus('waiting')
-    }).catch((caught) => {
-      if (!active) return
-      requestedAssets.current.delete(assetCode)
-      setError(caught instanceof Error ? caught.message : 'Could not request a deposit wallet')
-      setSetupStatus('error')
-    })
-    return () => { active = false }
-  }, [assetCode, addresses, addressesLoading, setupRetry])
+  }, [assetCode, setupRefresh])
 
   useEffect(() => {
     if (setupStatus !== 'waiting') return
     let active = true
     const poll = async () => {
       try {
-        const items = await apiRequest<DepositAddress[]>('/wallets/deposit-addresses')
+        const [items, status] = await Promise.all([
+          apiRequest<DepositAddress[]>('/wallets/deposit-addresses'),
+          apiRequest<SetupStatus>(`/wallets/deposit-addresses/setup-status?assetCode=${encodeURIComponent(assetCode)}`),
+        ])
         if (!active) return
         setAddresses(items)
         const assigned = items.filter((item) => item.assetCode === assetCode)
-        if (assigned.length) {
+        if (status === 'READY' && assigned.length) {
           setNetwork(assigned[0].network)
-          setMessage(`Your ${assetCode} deposit address is ready. Copy it to continue.`)
+          setMessage('Your deposit wallet is ready.')
           setSetupStatus('ready')
         }
       } catch {
-        // Keep waiting and try again while the administrator sets up the address.
+        // Keep checking until the deposit wallet is ready.
       }
     }
+    void poll()
     const timer = window.setInterval(() => { void poll() }, 5000)
     return () => { active = false; window.clearInterval(timer) }
   }, [assetCode, setupStatus])
@@ -128,7 +102,7 @@ export default function DepositPage() {
       setMessage(`Your ${reviewedDeposit.amount} ${reviewedDeposit.assetCode} deposit was approved and added to your wallet.`)
     } else if (reviewedDeposit.status === 'REJECTED' && depositStatus !== 'REJECTED') {
       setDepositStatus('REJECTED')
-      setMessage(`Your ${reviewedDeposit.assetCode} deposit was rejected. Check your wallet activity for the administrator's note.`)
+      setMessage(`Your ${reviewedDeposit.assetCode} deposit was rejected. Check your wallet activity for the review note.`)
     }
   }, [summary, depositId, depositStatus])
 
@@ -149,7 +123,41 @@ export default function DepositPage() {
     setTxHash('')
     setMessage('')
     setError('')
+    setAddressesLoading(true)
     setSetupStatus('loading')
+  }
+
+  async function createWallet() {
+    setSetupStatus('requesting')
+    setError('')
+    setMessage('')
+    try {
+      const result = await apiRequest<{ status: Exclude<SetupStatus, 'NONE'> }>('/wallets/deposit-addresses/setup-requests', {
+        method: 'POST',
+        body: JSON.stringify({ assetCode }),
+      })
+      if (result.status === 'READY') {
+        const items = await apiRequest<DepositAddress[]>('/wallets/deposit-addresses')
+        setAddresses(items)
+        const assigned = items.filter((item) => item.assetCode === assetCode)
+        if (assigned.length) {
+          setNetwork(assigned[0].network)
+          setSetupStatus('ready')
+          setMessage('Your deposit wallet is ready.')
+          return
+        }
+      }
+      setSetupStatus('waiting')
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not create your deposit wallet')
+      setSetupStatus('error')
+    }
+  }
+
+  function retryWalletSetup() {
+    setError('')
+    setMessage('')
+    setSetupRefresh((value) => value + 1)
   }
 
   async function copyAddress() {
@@ -177,7 +185,7 @@ export default function DepositPage() {
       await refreshWallet()
       setDepositId(result.id)
       setDepositStatus('PENDING')
-      setMessage(result.message)
+      setMessage('Your deposit request was submitted for review.')
       setAmount('')
       setTxHash('')
       setDepositSent(true)
@@ -214,27 +222,28 @@ export default function DepositPage() {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
               Coin to deposit
-              <select value={assetCode} onChange={(event) => changeAsset(event.target.value)} className={input}>
+              <select value={assetCode} onChange={(event) => changeAsset(event.target.value)} disabled={setupStatus === 'requesting'} className={`${input} disabled:opacity-50`}>
                 {assets.map((asset) => <option key={asset} value={asset}>{asset}</option>)}
               </select>
             </label>
             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
               Network
-              <select value={network} onChange={(event) => { setNetwork(event.target.value); setCopied(false) }} disabled={!availableNetworks.length} className={`${input} disabled:opacity-50`}>
-                {availableNetworks.length ? availableNetworks.map((item) => <option key={item.id} value={item.network}>{item.network}</option>) : <option value="">Waiting for address setup</option>}
+              <select value={network} onChange={(event) => { setNetwork(event.target.value); setCopied(false) }} disabled={!availableNetworks.length || addressesLoading} className={`${input} disabled:opacity-50`}>
+                {availableNetworks.length ? availableNetworks.map((item) => <option key={item.id} value={item.network}>{item.network}</option>) : <option value="">Create your wallet to view networks</option>}
               </select>
             </label>
           </div>
 
           {setupStatus === 'loading' && <div className="flex items-center gap-3 rounded-xl bg-slate-50 p-4 text-sm text-slate-600 dark:bg-slate-950 dark:text-slate-300"><Loader2 size={18} className="animate-spin" />Checking your {assetCode} wallet…</div>}
-          {setupStatus === 'requesting' && <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-slate-700 dark:text-slate-300"><Loader2 size={18} className="animate-spin text-amber-500" /><span><strong className="text-amber-600 dark:text-amber-300">Setting up your {assetCode} wallet.</strong> We have alerted the administrator.</span></div>}
-          {setupStatus === 'waiting' && <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-slate-700 dark:text-slate-300"><Loader2 size={18} className="animate-spin text-amber-500" /><span><strong className="text-amber-600 dark:text-amber-300">Waiting for wallet setup.</strong> This page checks automatically and will show your address when it is ready.</span></div>}
-          {setupStatus === 'error' && <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-sm text-rose-500"><p>{error || 'Could not request wallet setup.'}</p><button onClick={() => { requestedAssets.current.delete(assetCode); setError(''); setSetupStatus('loading'); setSetupRetry((value) => value + 1) }} className="mt-3 font-semibold underline">Try again</button></div>}
+          {setupStatus === 'idle' && <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950"><p className="text-sm text-slate-600 dark:text-slate-300">Create a {assetCode} wallet to view your deposit details.</p><button type="button" onClick={() => void createWallet()} className="mt-4 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950">Create wallet</button></div>}
+          {setupStatus === 'requesting' && <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-slate-700 dark:text-slate-300"><Loader2 size={18} className="animate-spin text-amber-500" /><span><strong className="text-amber-600 dark:text-amber-300">Creating your {assetCode} wallet…</strong></span></div>}
+          {setupStatus === 'waiting' && <div role="status" className="flex items-center gap-3 rounded-xl border border-amber-400/20 bg-amber-400/5 p-4 text-sm text-slate-700 dark:text-slate-300"><Loader2 size={18} className="animate-spin text-amber-500" /><span><strong className="text-amber-600 dark:text-amber-300">Your {assetCode} wallet is being prepared.</strong> We’ll show your deposit details here when they’re ready.</span></div>}
+          {setupStatus === 'error' && <div className="rounded-xl border border-rose-500/20 bg-rose-500/5 p-4 text-sm text-rose-500"><p>{error || 'Could not load your deposit wallet.'}</p><button onClick={retryWalletSetup} className="mt-3 font-semibold underline">Try again</button></div>}
 
           {selectedAddress && !depositSent && <>
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
               <div className="flex items-center justify-between gap-3">
-                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Your assigned deposit address</p>
+                <p className="text-xs font-semibold uppercase tracking-wider text-slate-500">Your deposit address</p>
                 <button type="button" onClick={() => void copyAddress()} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200"><Copy size={14} />{copied ? 'Copied' : 'Copy address'}</button>
               </div>
               <p className="mt-3 break-all font-mono text-sm text-slate-900 dark:text-white">{selectedAddress.address}</p>
@@ -258,7 +267,7 @@ export default function DepositPage() {
                 </label>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
                   Transaction reference <span className="font-normal text-slate-400">(optional)</span>
-                  <input maxLength={160} value={txHash} onChange={(event) => setTxHash(event.target.value)} className={input} placeholder="Transaction hash or practice reference" />
+                  <input maxLength={160} value={txHash} onChange={(event) => setTxHash(event.target.value)} className={input} placeholder="Transaction ID or reference" />
                 </label>
                 {error && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">{error}</p>}
                 <button disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-50"><ArrowDownToLine size={17} />I’ve completed the transfer</button>
@@ -266,18 +275,17 @@ export default function DepositPage() {
             )}
           </>}
 
-          {depositSent && <div role="status" className={`space-y-3 rounded-xl p-4 text-sm ${depositStatus === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}><p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={18} />{message}</p>{depositStatus === 'PENDING' ? <p>Your request is waiting for administrator review. Your balance changes only after approval.</p> : depositStatus === 'CONFIRMED' ? <p>Your updated balance is now shown on this page and in your wallet.</p> : <p>Your balance was not changed.</p>}<button type="button" onClick={startAnotherDeposit} className="rounded-lg border border-current/30 px-3 py-2 font-semibold">Submit another deposit</button></div>}
+          {depositSent && <div role="status" className={`space-y-3 rounded-xl p-4 text-sm ${depositStatus === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}><p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={18} />{message}</p>{depositStatus === 'PENDING' ? <p>Your balance updates after your deposit request is reviewed.</p> : depositStatus === 'CONFIRMED' ? <p>Your updated balance is now shown on this page and in your wallet.</p> : <p>Your balance was not changed.</p>}<button type="button" onClick={startAnotherDeposit} className="rounded-lg border border-current/30 px-3 py-2 font-semibold">Submit another deposit</button></div>}
         </section>
 
         <aside className="h-fit rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm leading-6 text-slate-700 dark:text-slate-300">
-          <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300"><CircleAlert size={18} />Admin review required</div>
-          <p className="mt-3">First, an administrator assigns your deposit address. After you copy it and submit the transfer details, the request appears in the administrator’s deposit review queue.</p>
-          <p className="mt-3">Your balance changes only after the administrator approves the request.</p>
-          <p className="mt-3">This exchange is a simulator. The assigned address and request are for practice only; no real cryptocurrency is received or verified.</p>
+          <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300"><CircleAlert size={18} />Before you deposit</div>
+          <p className="mt-3">Only send {assetCode} on the selected network. Transfers are not verified on-chain here.</p>
+          <p className="mt-3">Your account balance updates after your deposit request is reviewed. Do not send assets unless you have independently verified the address and network.</p>
         </aside>
       </div>
 
-      {submitting && <div role="status" aria-live="polite" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm"><div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-7 text-center text-white shadow-2xl"><Loader2 size={34} className="mx-auto animate-spin text-amber-400" /><h2 className="mt-4 text-xl font-bold">Submitting transfer details</h2><p className="mt-2 text-sm text-slate-300">Sending your request to the administrator for review…</p></div></div>}
+      {submitting && <div role="status" aria-live="polite" className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/70 p-6 backdrop-blur-sm"><div className="w-full max-w-sm rounded-2xl border border-slate-700 bg-slate-900 p-7 text-center text-white shadow-2xl"><Loader2 size={34} className="mx-auto animate-spin text-amber-400" /><h2 className="mt-4 text-xl font-bold">Submitting deposit request</h2><p className="mt-2 text-sm text-slate-300">Your request is being reviewed…</p></div></div>}
     </div>
   )
 }

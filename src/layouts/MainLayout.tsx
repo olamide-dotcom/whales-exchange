@@ -162,13 +162,6 @@ export default function MainLayout() {
             <button onClick={signOut} aria-label="Sign out" className="rounded-lg p-2 text-rose-500 hover:bg-rose-500/10"><LogOut size={16} /></button>
           </div>
 
-          <div className="mt-8 rounded-2xl border border-amber-500/20 bg-gradient-to-br from-amber-400/10 to-yellow-500/5 p-4 dark:border-amber-400/20">
-            <p className="text-xs uppercase tracking-[0.2em] text-amber-500">Demo mode</p>
-            <h3 className="mt-2 text-lg font-bold text-slate-800 dark:text-slate-100">Practice account</h3>
-            <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
-              Virtual balances and simulated transactions. No real assets move.
-            </p>
-          </div>
         </aside>
 
         <main className="min-h-screen flex-1 bg-slate-100 px-4 py-6 dark:bg-slate-950 lg:px-6">

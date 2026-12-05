@@ -1,17 +1,14 @@
 import { NestFactory } from '@nestjs/core'
 import { ValidationPipe } from '@nestjs/common'
-import type { NestExpressApplication } from '@nestjs/platform-express'
-import { join } from 'node:path'
 import { AppModule } from './app.module'
 import helmet from 'helmet'
 import cookieParser from 'cookie-parser'
 
 async function bootstrap() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule)
+  const app = await NestFactory.create(AppModule)
   const isProduction = process.env.NODE_ENV === 'production'
   const configuredOrigins = process.env.FRONTEND_ORIGINS ?? process.env.FRONTEND_ORIGIN
-  const hostingOrigin = process.env.RENDER_EXTERNAL_URL
-  const allowedOrigins = (configuredOrigins ?? (isProduction ? hostingOrigin ?? '' : 'http://localhost:5173'))
+  const allowedOrigins = (configuredOrigins ?? (isProduction ? '' : 'http://localhost:5173'))
     .split(',')
     .map((origin) => origin.trim())
     .filter(Boolean)
@@ -32,19 +29,6 @@ async function bootstrap() {
 
   app.use(helmet())
   app.use(cookieParser())
-
-  if (isProduction && process.env.SERVE_FRONTEND !== 'false') {
-    const frontendDirectory = join(__dirname, '../../dist')
-    app.useStaticAssets(frontendDirectory)
-    app.use((request, response, next) => {
-      if (request.method !== 'GET' || request.path === '/api' || request.path.startsWith('/api/')) {
-        next()
-        return
-      }
-      response.sendFile(join(frontendDirectory, 'index.html'))
-    })
-  }
-
   app.useGlobalPipes(
     new ValidationPipe({
       whitelist: true,

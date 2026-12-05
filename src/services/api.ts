@@ -17,7 +17,8 @@ function requestBody(init: RequestInit) {
 function methodOf(init: RequestInit) { return (init.method ?? 'GET').toUpperCase() }
 
 function unsupported(path: string): never {
-  throw new ApiError(`This simulator action is not configured in Supabase: ${path}`, 404)
+  void path
+  throw new ApiError('This action is currently unavailable.', 404)
 }
 
 export async function apiRequest<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -28,6 +29,11 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
   try {
     if (method === 'GET' && pathname === '/wallets/summary') return await rpc<T>('wallet_summary')
     if (method === 'GET' && pathname === '/wallets/deposit-addresses') return await rpc<T>('deposit_addresses')
+    if (method === 'GET' && pathname === '/wallets/deposit-addresses/setup-status') {
+      const assetCode = new URLSearchParams(queryString).get('assetCode')
+      if (!assetCode) throw new ApiError('Choose a coin to continue.', 400)
+      return await rpc<T>('wallet_setup_status', { p_asset_code: assetCode })
+    }
     if (method === 'GET' && pathname === '/markets/price-overrides') return await rpc<T>('price_overrides')
     if (method === 'POST' && pathname === '/wallets/deposit-addresses/setup-requests') {
       return await rpc<T>('request_wallet_setup', { p_asset_code: body.assetCode })

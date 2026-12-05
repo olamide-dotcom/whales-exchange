@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { fmtChange, fmtPrice, getTicker, getSourceLabel, TRACKED_MARKETS } from '../services/marketFeed'
+import { fmtChange, fmtPrice, getTicker, TRACKED_MARKETS } from '../services/marketFeed'
 import { closePosition, getEngine, openPosition, positionPnl, subscribeEngine } from '../services/tradingEngine'
 import { useEffect, useMemo } from 'react'
 import { getFuturesHistory, pushFuturesHistory } from '../services/futuresHistory'
@@ -62,7 +62,7 @@ export default function FuturesPage() {
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Futures</p>
             <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">USDⓈ-M Markets</h1>
-            <p className="mt-1 text-xs font-semibold text-emerald-500">{getSourceLabel()} · PnL settles against the realtime price</p>
+            <p className="mt-1 text-xs font-semibold text-emerald-500">Position values update with reference market prices.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {TRACKED_MARKETS.slice(0, 6).map((m) => {

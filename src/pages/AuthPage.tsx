@@ -55,11 +55,11 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
       <section className="w-full max-w-md rounded-3xl border border-slate-800 bg-slate-900 p-7 shadow-2xl">
         <Link to="/" className="flex items-center gap-3">
           <span className="grid h-10 w-10 place-items-center rounded-xl bg-gradient-to-br from-amber-400 to-yellow-600 font-black text-slate-950">W</span>
-          <span><span className="block text-sm font-semibold tracking-[0.2em]">WHALES</span><span className="text-xs text-slate-400">EXCHANGE SIMULATOR</span></span>
+          <span><span className="block text-sm font-semibold tracking-[0.2em]">WHALES</span><span className="text-xs text-slate-400">EXCHANGE</span></span>
         </Link>
 
         <h1 className="mt-8 text-3xl font-black">{isRegister ? 'Create your account' : 'Welcome back'}</h1>
-        <p className="mt-2 text-sm text-slate-400">{isRegister ? 'Start with a personal simulated trading wallet.' : 'Sign in to continue to your exchange dashboard.'}</p>
+        <p className="mt-2 text-sm text-slate-400">{isRegister ? 'Create your account to access your dashboard.' : 'Sign in to continue to your account.'}</p>
 
         <form className="mt-7 space-y-4" onSubmit={submit}>
           <label className="block text-sm font-medium text-slate-300">
@@ -103,7 +103,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           )}
           {error && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">{error}</p>}
           {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
-          {!authenticationReady && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">Account access is not configured for this deployment. Set VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Render, then rebuild the site.</p>}
+          {!authenticationReady && <p role="alert" className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-sm text-rose-300">Account access is temporarily unavailable. Please try again later.</p>}
           <button
             disabled={submitting || !authenticationReady}
             className="w-full rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:cursor-wait disabled:opacity-60"
@@ -119,7 +119,7 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
           </Link>
         </p>
         <p className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200/80">
-          This is a simulator. Balances, deposits, withdrawals, and trades use virtual funds only.
+          Balances and trades shown here are not connected to live financial services. Cryptocurrency transfers are not processed on this site.
         </p>
       </section>
     </main>

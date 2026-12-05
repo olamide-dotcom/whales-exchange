@@ -27,7 +27,6 @@ model User {
   trades             Trade[]
   futuresPositions    FuturesPosition[]
   depositAddresses   UserDepositAddress[]
-  walletSetupRequests WalletSetupRequest[]
   priceOverrides     UserAssetPrice[]
   p2pAds             P2PAdvertisement[]
   p2pOrdersAsBuyer   P2POrder[]      @relation("BuyerOrders")
@@ -156,7 +155,6 @@ model Asset {
   p2pAds        P2PAdvertisement[]
   p2pOrders     P2POrder[]
   depositAddresses UserDepositAddress[]
-  walletSetupRequests WalletSetupRequest[]
   userPrices    UserAssetPrice[]
 }
 
@@ -267,26 +265,6 @@ model UserDepositAddress {
 
   @@unique([userId, assetId, network])
   @@index([userId])
-}
-
-enum WalletSetupStatus {
-  PENDING
-  READY
-}
-
-model WalletSetupRequest {
-  id          String            @id @default(uuid())
-  userId      String
-  assetId     String
-  status      WalletSetupStatus @default(PENDING)
-  requestedAt DateTime          @default(now())
-  completedAt DateTime?
-
-  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
-  asset Asset @relation(fields: [assetId], references: [id])
-
-  @@unique([userId, assetId])
-  @@index([status, requestedAt])
 }
 
 model UserAssetPrice {

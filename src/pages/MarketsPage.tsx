@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { MarketTable } from '../components/MarketTable'
-import { fmtChange, fmtCompact, fmtPrice, getTickers, getSourceLabel, TRACKED_MARKETS } from '../services/marketFeed'
+import { fmtChange, fmtCompact, fmtPrice, getTickers, TRACKED_MARKETS } from '../services/marketFeed'
 import { useLiveTick } from '../services/useLiveTick'
 import { useState } from 'react'
 
@@ -38,7 +38,7 @@ export default function MarketsPage() {
       <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
         {[
           { label: 'Tracked markets', value: String(tickers.length), detail: 'USDT pairs' },
-          { label: 'Market data', value: getSourceLabel(), detail: 'Public feed or local simulation' },
+          { label: 'Pricing', value: 'Reference prices', detail: 'For reference only' },
           { label: 'Tracked 24h quote volume', value: fmtCompact(tickers.reduce((sum, ticker) => sum + ticker.volume, 0)), detail: 'Across displayed pairs' },
           { label: 'Average 24h change', value: fmtChange(averageChange), detail: 'Across displayed pairs' },
         ].map((stat) => (
@@ -56,7 +56,7 @@ export default function MarketsPage() {
         <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Available USDT markets</h2>
         <MarketTable rows={rows} />
         <p className="mt-3 flex items-center justify-end gap-2 text-xs text-slate-400">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> {getSourceLabel()} · prices update in realtime
+          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Reference prices · updated when available
         </p>
       </div>
     </div>
