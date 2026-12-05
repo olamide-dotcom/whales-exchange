@@ -66,8 +66,8 @@ export default function WalletPage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Link to="/wallet/deposit" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500"><ArrowDown size={18} /></span>
-            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Request deposit</span>
-            <span className="mt-1 block text-xs text-slate-500">Review required</span>
+            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Deposit</span>
+            <span className="mt-1 block text-xs text-slate-500">Deposit details</span>
           </Link>
           <Link to="/wallet/withdraw" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-500/10 text-rose-500"><ArrowUp size={18} /></span>
