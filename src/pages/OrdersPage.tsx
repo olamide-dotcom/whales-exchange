@@ -38,7 +38,7 @@ export default function OrdersPage() {
           <div>
             <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Orders</p>
             <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Order management</h1>
-            <p className="mt-1 text-xs font-semibold text-emerald-500">Synced with your simulated account Â· updates on every fill</p>
+            <p className="mt-1 text-xs font-semibold text-emerald-500">Your account orders and trades.</p>
           </div>
           <div className="flex items-center gap-2 rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 dark:border-slate-700 dark:bg-slate-950">
             <Search size={16} className="text-slate-500" />
@@ -75,7 +75,7 @@ export default function OrdersPage() {
             </thead>
             <tbody>
               {rows.length === 0 && (
-                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-400">{tab === 3 ? 'P2P orders are not available in this simulator.' : 'Nothing here yet. Place a trade and it will show up here.'}</td></tr>
+                <tr><td colSpan={7} className="px-4 py-8 text-center text-sm text-slate-400">{tab === 3 ? 'P2P orders are currently unavailable.' : 'Nothing here yet. Place a trade and it will show up here.'}</td></tr>
               )}
               {rows.map((order, idx) => (
                 <tr key={`${order.pair}-${order.time}-${idx}`} className="border-t border-slate-200 dark:border-slate-800">

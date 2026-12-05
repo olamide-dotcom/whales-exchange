@@ -107,7 +107,7 @@ export default function ProfilePage() {
       <header className={panel}>
         <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Profile</p>
         <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Account and personal details</h1>
-        <p className="mt-2 text-sm text-slate-500">Add the details an exchange account needs. Identity document review is not enabled in this simulator.</p>
+        <p className="mt-2 text-sm text-slate-500">Add your personal and contact details. Identity verification is not available yet.</p>
       </header>
 
       {error && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">{error}</p>}

@@ -12,9 +12,8 @@ export default function P2PPage() {
         <div className="flex items-start gap-3 text-amber-600 dark:text-amber-300">
           <CircleAlert className="mt-0.5 shrink-0" size={19} />
           <div>
-            <h2 className="font-bold">P2P orders are not implemented</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-300">There are no real advertisers, verified counterparties, payment instructions, escrow, or P2P order records in this simulator. Do not send money using information from an earlier demo screen.</p>
-            <Link to="/wallet/deposit" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-sm font-bold text-slate-950">Use simulated deposit flow <ArrowRight size={15} /></Link>
+            <h2 className="font-bold">P2P trading is unavailable right now.</h2>
+            <Link to="/wallet/deposit" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-sm font-bold text-slate-950">Deposit cryptocurrency <ArrowRight size={15} /></Link>
           </div>
         </div>
       </section>
