@@ -143,7 +143,7 @@ export default function DepositPage() {
         if (assigned.length) {
           setNetwork(assigned[0].network)
           setSetupStatus('ready')
-          setMessage('Your Web3 wallet is ready.')
+          setMessage('Your deposit wallet is ready.')
           return
         }
       }
@@ -185,12 +185,12 @@ export default function DepositPage() {
       await refreshWallet()
       setDepositId(result.id)
       setDepositStatus('PENDING')
-      setMessage('Your deposit is pending...Validating on-chain verification.')
+      setMessage(`Your ${assetCode} deposit is waiting for review.`)
       setAmount('')
       setTxHash('')
       setDepositSent(true)
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : 'Could not confirm deposit on-chain')
+      setError(caught instanceof Error ? caught.message : 'Could not submit your deposit details')
     } finally {
       setSubmitting(false)
     }
@@ -266,22 +266,22 @@ export default function DepositPage() {
                   </div>
                 </label>
                 <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-                  Transaction reference <span className="font-normal text-slate-400">(optional)</span>
-                  <input maxLength={160} value={txHash} onChange={(event) => setTxHash(event.target.value)} className={input} placeholder="Transaction ID or reference" />
+                  Transaction ID
+                  <input required minLength={8} maxLength={160} value={txHash} onChange={(event) => setTxHash(event.target.value)} className={input} placeholder="Enter the transaction ID" />
                 </label>
                 {error && <p role="alert" className="rounded-xl bg-rose-500/10 p-3 text-sm text-rose-500">{error}</p>}
-                <button disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-50"><ArrowDownToLine size={17} />Confirm Deposit</button>
+                <button disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 font-bold text-slate-950 disabled:opacity-50"><ArrowDownToLine size={17} />I’ve deposited</button>
               </form>
             )}
           </>}
 
-          {depositSent && <div role="status" className={`space-y-3 rounded-xl p-4 text-sm ${depositStatus === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}><p className="flex items-center gap-2 font-semibold"><CheckCircle2 size={18} />{message}</p>{depositStatus === 'PENDING' ? <p>Your balance updates after your deposit pass on-chain verification.</p> : depositStatus === 'CONFIRMED' ? <p>View your Wallet dashboard for updated balance.</p> : <p>Your balance was not changed.</p>}<button type="button" onClick={startAnotherDeposit} className="rounded-lg border border-current/30 px-3 py-2 font-semibold">Submit another deposit</button></div>}
+          {depositSent && <div role="status" aria-live="polite" className={`space-y-3 rounded-xl p-4 text-sm ${depositStatus === 'PENDING' ? 'bg-amber-500/10 text-amber-700 dark:text-amber-300' : depositStatus === 'REJECTED' ? 'bg-rose-500/10 text-rose-600 dark:text-rose-400' : 'bg-emerald-500/10 text-emerald-600 dark:text-emerald-400'}`}><p className="flex items-center gap-2 font-semibold">{depositStatus === 'PENDING' ? <Loader2 size={18} className="animate-spin" /> : depositStatus === 'CONFIRMED' ? <CheckCircle2 size={18} /> : <CircleAlert size={18} />}{message}</p>{depositStatus === 'PENDING' ? <p>Waiting for your transaction to be reviewed. Your balance updates after approval.</p> : depositStatus === 'CONFIRMED' ? <p>Your updated balance is now shown in your wallet.</p> : <p>Your balance was not changed.</p>}{depositStatus !== 'PENDING' && <button type="button" onClick={startAnotherDeposit} className="rounded-lg border border-current/30 px-3 py-2 font-semibold">Submit another deposit</button>}</div>}
         </section>
 
         <aside className="h-fit rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 text-sm leading-6 text-slate-700 dark:text-slate-300">
           <div className="flex items-center gap-2 font-bold text-amber-600 dark:text-amber-300"><CircleAlert size={18} />Before you deposit</div>
-          <p className="mt-3">Only send {assetCode} on the selected network. Transfers are verified on-chain.</p>
-          <p className="mt-3">Your account balance updates after your deposit  is confirmed. Do not send assets unless you have independently verified the network.</p>
+          <p className="mt-3">Use the correct network for {assetCode} and include your transaction ID.</p>
+          <p className="mt-3">Your deposit is reviewed before your balance changes. This page does not automatically verify blockchain transactions.</p>
         </aside>
       </div>
 
