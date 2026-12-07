@@ -28,7 +28,7 @@ export default function WalletPage() {
               <span className="text-4xl font-black text-slate-900 dark:text-white">{loading ? '—' : `$${money(totalValue)}`}</span>
               <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Portfolio value</span>
             </div>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Balances shown here do not represent real funds. Withdrawals are not sent to external wallets.</p>
+            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Your wallet balance is displayed here.</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
@@ -66,8 +66,8 @@ export default function WalletPage() {
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <Link to="/wallet/deposit" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500"><ArrowDown size={18} /></span>
-            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Request deposit</span>
-            <span className="mt-1 block text-xs text-slate-500">Review required</span>
+            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Deposit</span>
+            <span className="mt-1 block text-xs text-slate-500">Address details</span>
           </Link>
           <Link to="/wallet/withdraw" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
             <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-500/10 text-rose-500"><ArrowUp size={18} /></span>

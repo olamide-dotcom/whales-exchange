@@ -19,7 +19,7 @@ export default function BuyCryptoPage() {
           <CircleAlert className="mt-0.5 shrink-0" size={19} />
           <div>
             <h2 className="font-bold">Card and bank purchases are unavailable</h2>
-            <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-300">You can request a cryptocurrency deposit from your wallet.</p>
+            <p className="mt-2 text-sm leading-6 text-slate-700 dark:text-slate-300">Deposit Crytpo Assets to your wallet.</p>
             <Link to="/wallet/deposit" className="mt-4 inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-sm font-bold text-slate-950">Deposit cryptocurrency <ArrowRight size={15} /></Link>
           </div>
         </div>
@@ -27,7 +27,7 @@ export default function BuyCryptoPage() {
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
         <h2 className="text-lg font-bold text-slate-900 dark:text-white">Market prices</h2>
-        <p className="mt-1 text-sm text-slate-500">Reference prices only. Prices may change before an order is placed.</p>
+        <p className="mt-1 text-sm text-slate-500">Prices may change before an order is placed.</p>
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           {markets.map((ticker) => (
             <div key={ticker.symbol} className="flex items-center justify-between rounded-xl bg-slate-50 p-4 dark:bg-slate-950">
