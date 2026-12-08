@@ -129,3 +129,5 @@ using (
 
 revoke all on function public.wallet_setup_status(text) from public, anon;
 grant execute on function public.wallet_setup_status(text) to authenticated;
+
+notify pgrst, 'reload schema';

@@ -149,3 +149,5 @@ $$;
 
 revoke all on function public.open_futures_position(text,text,integer,numeric,numeric,numeric,numeric), public.close_futures_position(uuid,numeric), public.market_tick(jsonb) from public, anon;
 grant execute on function public.open_futures_position(text,text,integer,numeric,numeric,numeric,numeric), public.close_futures_position(uuid,numeric), public.market_tick(jsonb) to authenticated;
+
+notify pgrst, 'reload schema';
