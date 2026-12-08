@@ -68,10 +68,13 @@ export default function TradePage() {
   }, [flash])
 
   const amtNum = parseFloat(amount) || 0
-  const total = orderType === 'market' ? amtNum * price : amtNum * (parseFloat(limitPrice) || price)
+  const effectivePrice = orderType === 'market' ? price : parseFloat(limitPrice) || price
+  const total = amtNum * effectivePrice
   const fee = total * FEE_RATE
   const available = side === 'buy' ? engine.usdt : (engine.balances[symbol] ?? 0)
-  const maxAmt = side === 'buy' ? engine.usdt / (price || 1) : (engine.balances[symbol] ?? 0)
+  const maxAmt = side === 'buy'
+    ? engine.usdt / (effectivePrice > 0 ? effectivePrice * (1 + FEE_RATE) : 1)
+    : (engine.balances[symbol] ?? 0)
 
   const candleMax = useMemo(() => Math.max(...candles, 1), [candles])
   const openOrders = engine.spotOrders.filter((o) => o.symbol === symbol && o.status === 'open')
@@ -288,7 +291,12 @@ export default function TradePage() {
               {[25, 50, 75, 100].map((percent) => (
                 <button
                   key={percent}
-                  onClick={() => setAmount(((maxAmt * percent) / 100).toFixed(maxAmt > 100 ? 2 : 6))}
+                  onClick={() => {
+                    const precision = maxAmt > 100 ? 2 : 6
+                    const scale = 10 ** precision
+                    const value = Math.floor((maxAmt * percent / 100) * scale) / scale
+                    setAmount(value.toFixed(precision))
+                  }}
                   className="flex-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-2 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-950 dark:text-slate-200"
                 >
                   {percent}%

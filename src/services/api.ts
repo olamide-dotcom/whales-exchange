@@ -141,6 +141,9 @@ export async function apiRequest<T>(path: string, init: RequestInit = {}): Promi
     const status = caught !== null && typeof caught === 'object' && 'status' in caught && typeof (caught as { status?: unknown }).status === 'number'
       ? (caught as { status: number }).status
       : 500
+    if (status === 404 && /PGRST202|wallet_setup_status/i.test(message)) {
+      throw new ApiError('Deposit wallet setup is not installed in Supabase yet. Run supabase/migrations/20261205000000_wallet_setup_on_demand.sql in the Supabase SQL Editor, then retry.', 503)
+    }
     throw new ApiError(message, status)
   }
 }

@@ -185,11 +185,31 @@ export function positionPnl(position: Position, mark: number): number {
     : (position.entryPrice - mark) * position.size
 }
 
+export function positionLiquidationPrice(position: Position): number {
+  if (position.size <= 0) return position.entryPrice
+  const maintenanceRate = 0.005
+  const marginPerUnit = position.margin / position.size
+  return position.side === 'long'
+    ? Math.max(0, (position.entryPrice - marginPerUnit) / (1 - maintenanceRate))
+    : (position.entryPrice + marginPerUnit) / (1 + maintenanceRate)
+}
+
+export function unrealizedFuturesPnl(): number {
+  return state.positions.reduce((total, position) => {
+    const ticker = getTicker(position.symbol)
+    return total + positionPnl(position, ticker?.price ?? position.entryPrice)
+  }, 0)
+}
+
 export function portfolioValue(): number {
   let value = state.usdt
   Object.entries(state.balances).forEach(([symbol, amount]) => {
     const ticker = getTicker(symbol)
     if (ticker) value += amount * ticker.price
+  })
+  state.spotOrders.filter((order) => order.status === 'open').forEach((order) => {
+    if (order.side === 'buy') value += order.amount * order.price * (1 + 0.0008)
+    else value += order.amount * (getTicker(order.symbol)?.price ?? order.price)
   })
   state.positions.forEach((position) => {
     const ticker = getTicker(position.symbol)

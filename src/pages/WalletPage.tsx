@@ -1,20 +1,23 @@
 import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
-import { useLiveTick } from '../services/useLiveTick'
+import { useLiveMarketTick } from '../services/useLiveTick'
 import { getTicker, fmtPrice } from '../services/marketFeed'
 import { useWalletSummary } from '../services/useWalletSummary'
+import { unrealizedFuturesPnl } from '../services/tradingEngine'
 
 const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export default function WalletPage() {
-  useLiveTick()
+  useLiveMarketTick()
   const { summary, loading, error, refresh } = useWalletSummary()
   const balances = summary?.wallets.flatMap((wallet) => wallet.balances.map((balance) => ({ ...balance, walletType: wallet.walletType }))) ?? []
-  const totalValue = balances.reduce((total, balance) => {
+  const walletValue = balances.reduce((total, balance) => {
     const amount = Number(balance.available) + Number(balance.locked)
     const price = balance.assetCode === 'USDT' ? 1 : getTicker(balance.assetCode)?.price ?? 0
     return total + amount * price
   }, 0)
+  const futuresPnl = unrealizedFuturesPnl()
+  const totalValue = walletValue + futuresPnl
   const availableUsdt = balances.filter((balance) => balance.assetCode === 'USDT').reduce((sum, balance) => sum + Number(balance.available), 0)
 
   return (
@@ -29,6 +32,7 @@ export default function WalletPage() {
               <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Portfolio value</span>
             </div>
             <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Your wallet balance refreshes automatically.</p>
+            <p className={`mt-1 text-xs ${futuresPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>Unrealized futures PnL: {loading ? '—' : `${futuresPnl >= 0 ? '+' : ''}$${money(futuresPnl)}`}</p>
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { fmtChange, fmtPrice, getTicker, TRACKED_MARKETS } from '../services/marketFeed'
-import { closePosition, getEngine, openPosition, positionPnl, subscribeEngine } from '../services/tradingEngine'
-import { useEffect, useMemo } from 'react'
+import { closePosition, getEngine, openPosition, positionLiquidationPrice, positionPnl, subscribeEngine } from '../services/tradingEngine'
+import { useEffect } from 'react'
 import { getFuturesHistory, pushFuturesHistory } from '../services/futuresHistory'
 import { useLiveMarketTick } from '../services/useLiveTick'
 
@@ -9,7 +9,6 @@ export default function FuturesPage() {
   useLiveMarketTick()
   const [, force] = useState(0)
   const [symbol, setSymbol] = useState('BTC')
-  const [marginMode, setMarginMode] = useState<'cross' | 'isolated'>('cross')
   const [leverage, setLeverage] = useState(10)
   const [margin, setMargin] = useState('500')
   const [tp, setTp] = useState('')
@@ -33,9 +32,9 @@ export default function FuturesPage() {
     return () => window.clearTimeout(id)
   }, [flash])
 
-  const totalUnrealized = useMemo(
-    () => engine.positions.reduce((sum, pos) => sum + positionPnl(pos, getTicker(pos.symbol)?.price ?? pos.entryPrice), 0),
-    [engine.positions],
+  const totalUnrealized = engine.positions.reduce(
+    (sum, pos) => sum + positionPnl(pos, getTicker(pos.symbol)?.price ?? pos.entryPrice),
+    0,
   )
 
   async function submit(side: 'long' | 'short') {
@@ -129,20 +128,10 @@ export default function FuturesPage() {
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950">
               <div className="flex items-center justify-between text-sm text-slate-700 dark:text-slate-200">
-                <span>Cross / Isolated</span>
-                <span className="font-semibold capitalize">{marginMode}</span>
+                <span>Margin mode</span>
+                <span className="font-semibold">Isolated</span>
               </div>
-              <div className="mt-3 flex gap-2">
-                {(['cross', 'isolated'] as const).map((mode) => (
-                  <button
-                    key={mode}
-                    onClick={() => setMarginMode(mode)}
-                    className={`flex-1 rounded-lg px-2 py-2 text-xs font-semibold capitalize ${marginMode === mode ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'border border-slate-200 dark:border-slate-700 dark:text-slate-200'}`}
-                  >
-                    {mode}
-                  </button>
-                ))}
-              </div>
+              <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">Each position uses its reserved margin. Other available funds are not used to keep it open.</p>
             </div>
 
             <div className="rounded-xl border border-slate-200 bg-slate-50 p-3 dark:border-slate-700 dark:bg-slate-950">
@@ -202,7 +191,7 @@ export default function FuturesPage() {
               const mark = getTicker(pos.symbol)?.price ?? pos.entryPrice
               const pnl = positionPnl(pos, mark)
               const pnlPct = (pnl / pos.margin) * 100
-              const liq = pos.side === 'long' ? pos.entryPrice * (1 - 1 / pos.leverage) : pos.entryPrice * (1 + 1 / pos.leverage)
+              const liq = positionLiquidationPrice(pos)
               return (
                 <div key={pos.id} className="flex items-center justify-between rounded-xl border border-slate-200 p-3 dark:border-slate-700">
                   <div>

@@ -2,20 +2,23 @@ import { ArrowDownToLine, ArrowUpFromLine, ChartCandlestick, CircleUserRound, Re
 import { Link } from 'react-router-dom'
 import { useAuth } from '../services/AuthContext'
 import { fmtChange, fmtPrice, getTicker, getTickers, TRACKED_MARKETS } from '../services/marketFeed'
-import { useLiveTick } from '../services/useLiveTick'
+import { useLiveMarketTick } from '../services/useLiveTick'
 import { useWalletSummary } from '../services/useWalletSummary'
+import { unrealizedFuturesPnl } from '../services/tradingEngine'
 
 const panel = 'rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80'
 
 export default function HomePage() {
-  useLiveTick()
+  useLiveMarketTick()
   const { user } = useAuth()
   const { summary, loading, error, refresh } = useWalletSummary()
   const balances = summary?.wallets.flatMap((wallet) => wallet.balances.map((balance) => ({ ...balance, walletType: wallet.walletType }))) ?? []
-  const totalValue = balances.reduce((sum, balance) => {
+  const walletValue = balances.reduce((sum, balance) => {
     const quantity = Number(balance.available) + Number(balance.locked)
     return sum + quantity * (balance.assetCode === 'USDT' ? 1 : getTicker(balance.assetCode)?.price ?? 0)
   }, 0)
+  const futuresPnl = unrealizedFuturesPnl()
+  const totalValue = walletValue + futuresPnl
   const availableUsdt = balances.filter((balance) => balance.assetCode === 'USDT').reduce((sum, balance) => sum + Number(balance.available), 0)
   const markets = getTickers()
   const gainers = [...markets].sort((a, b) => b.change - a.change).slice(0, 4)
@@ -29,6 +32,7 @@ export default function HomePage() {
           <p className="mt-3 text-sm text-slate-500">Estimated portfolio value</p>
           <p className="mt-1 text-3xl font-black text-amber-600 dark:text-amber-300">{loading ? 'Loading...' : `$${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} USDT`}</p>
           <p className="mt-1 text-xs text-slate-500">Available USDT: {loading ? '...' : `$${availableUsdt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
+          <p className={`mt-1 text-xs ${futuresPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>Unrealized futures PnL: {loading ? '...' : `${futuresPnl >= 0 ? '+' : ''}$${futuresPnl.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`}</p>
         </div>
         <div className="flex flex-wrap gap-3">
           <Link to="/wallet/deposit" className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-2.5 text-sm font-bold text-slate-950"><ArrowDownToLine size={16} /> Request deposit</Link>

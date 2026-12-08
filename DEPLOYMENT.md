@@ -22,6 +22,8 @@ To add the administrator's per-user balance editor, run [`supabase/migrations/20
 
 Run [`supabase/migrations/20261205000000_wallet_setup_on_demand.sql`](supabase/migrations/20261205000000_wallet_setup_on_demand.sql) after the main exchange migration. It makes deposit wallet setup user initiated, keeps assigned addresses private until setup is requested and completed, and adds the status function used by the deposit page.
 
+Run [`supabase/migrations/20261206000000_trading_rules.sql`](supabase/migrations/20261206000000_trading_rules.sql) after the wallet setup migration to validate futures risk settings, apply each user's configured market price when closing a position, and align database liquidation rules with the futures screen. If the deposit page reports that `wallet_setup_status` is missing from the schema cache, apply the wallet setup migration above in this same Supabase project and refresh the page.
+
 ## 2. Deploy the website to Render
 
 The included [`render.yaml`](render.yaml) defines a **new static site** named `whales-exchange-frontend`. It builds with `npm install && npm run build`, publishes `dist/`, and rewrites client-side routes such as `/login` to `index.html`. The `type: web` plus `runtime: static` combination is Render's Blueprint syntax for a Static Site; there is no server start command.
