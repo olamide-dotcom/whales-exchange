@@ -83,6 +83,28 @@ export default function HomePage() {
         </div>
       </section>
 
+      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 p-5 text-white shadow-xl shadow-slate-950/10 sm:p-7">
+        <div className="relative">
+          <div className="absolute -right-16 -top-20 h-56 w-56 rounded-full bg-amber-400/10 blur-3xl" />
+          <div className="relative flex flex-col justify-between gap-6 lg:flex-row lg:items-end">
+            <div>
+              <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-400">Spot · Futures · Earn</p>
+              <p className="mt-4 text-sm text-slate-400">Estimated account balance</p>
+              <p className="mt-1 text-3xl font-black tracking-tight sm:text-5xl">{loading ? '—' : `$${totalValue.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`} <span className="text-base font-bold text-slate-400">USDT</span></p>
+              <div className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-xs">
+                <span className="text-slate-400">Available <b className="ml-1 text-slate-100">${availableUsdt.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</b></span>
+                <span className={futuresPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}>{futuresPnl >= 0 ? '+' : ''}${futuresPnl.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} PnL</span>
+              </div>
+            </div>
+            <div className="grid grid-cols-3 gap-2 lg:flex">
+              <Link to="/wallet/deposit" className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl bg-amber-400 px-3 text-xs font-black text-slate-950 lg:min-w-24"><ArrowDownToLine size={18} /> Deposit</Link>
+              <Link to="/wallet/withdraw" className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-bold text-white lg:min-w-24"><ArrowUpFromLine size={18} /> Withdraw</Link>
+              <button onClick={() => void refresh()} className="flex min-h-16 flex-col items-center justify-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-bold text-white lg:min-w-24"><RefreshCw size={18} /> Refresh</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <p className="text-center text-xs leading-5 text-slate-500">Balances and trade activity shown here do not represent real funds. Cryptocurrency transfers are not processed or verified on this site.</p>
     </div>
   )

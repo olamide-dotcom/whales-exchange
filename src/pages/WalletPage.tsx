@@ -22,26 +22,34 @@ export default function WalletPage() {
 
   return (
     <div className="space-y-6">
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-        <div className="grid gap-6 xl:grid-cols-[1.2fr_0.8fr]">
-          <div>
-            <p className="text-sm font-medium uppercase tracking-[0.24em] text-amber-500">Account wallet</p>
-            <h1 className="mt-2 text-3xl font-black text-slate-900 dark:text-white">Portfolio overview</h1>
-            <div className="mt-5 flex items-end gap-3">
-              <span className="text-4xl font-black text-slate-900 dark:text-white">{loading ? '—' : `$${money(totalValue)}`}</span>
-              <span className="mb-1 text-sm font-semibold text-amber-600 dark:text-amber-400">Portfolio value</span>
+      <section className="overflow-hidden rounded-2xl border border-slate-800 bg-slate-950 text-white shadow-xl shadow-slate-950/10">
+        <div className="grid lg:grid-cols-[1.35fr_0.65fr]">
+          <div className="relative p-5 sm:p-7">
+            <div className="absolute inset-0 bg-[radial-gradient(circle_at_75%_20%,rgba(250,204,21,0.16),transparent_32%)]" />
+            <div className="relative">
+              <div className="flex items-center justify-between gap-3">
+                <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-400">Funding · Spot · Futures</p>
+                <button onClick={() => void refresh()} aria-label="Refresh wallet" className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300"><RefreshCw size={15} /></button>
+              </div>
+              <h1 className="mt-5 text-sm font-medium text-slate-400">Estimated total assets</h1>
+              <p className="mt-1 text-[2.25rem] font-black leading-tight tracking-tight sm:text-5xl">{loading ? '—' : `$${money(totalValue)}`} <span className="text-base font-bold text-slate-400">USDT</span></p>
+              <div className="mt-5 flex gap-2 overflow-x-auto pb-1">
+                <Link to="/wallet/deposit" className="inline-flex min-w-28 items-center justify-center gap-2 rounded-xl bg-amber-400 px-4 py-3 text-sm font-black text-slate-950"><ArrowDown size={16} /> Deposit</Link>
+                <Link to="/wallet/withdraw" className="inline-flex min-w-28 items-center justify-center gap-2 rounded-xl border border-white/15 bg-white/5 px-4 py-3 text-sm font-bold text-white"><ArrowUp size={16} /> Withdraw</Link>
+              </div>
             </div>
-            <p className="mt-2 text-sm text-slate-500 dark:text-slate-400">Your wallet balance refreshes automatically.</p>
-            <p className={`mt-1 text-xs ${futuresPnl >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>Unrealized futures PnL: {loading ? '—' : `${futuresPnl >= 0 ? '+' : ''}$${money(futuresPnl)}`}</p>
           </div>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-950">
-              <p className="text-xs uppercase tracking-[0.2em] text-slate-500 dark:text-slate-400">Available USDT</p>
-              <p className="mt-2 text-xl font-bold text-slate-900 dark:text-white">{loading ? '—' : `$${money(availableUsdt)}`}</p>
+          <div className="grid grid-cols-2 border-t border-white/10 lg:grid-cols-1 lg:border-l lg:border-t-0">
+            <div className="p-5">
+              <p className="text-xs text-slate-400">Available balance</p>
+              <p className="mt-2 text-xl font-bold">${loading ? '—' : money(availableUsdt)}</p>
+              <p className="mt-1 text-xs text-emerald-400">USDT</p>
             </div>
-            <button onClick={() => void refresh()} className="inline-flex items-center justify-center gap-2 rounded-2xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-700 dark:border-slate-700 dark:text-slate-200">
-              <RefreshCw size={16} /> Refresh balance
-            </button>
+            <div className="border-l border-white/10 p-5 lg:border-l-0 lg:border-t">
+              <p className="text-xs text-slate-400">Unrealized PnL</p>
+              <p className={`mt-2 text-xl font-bold ${futuresPnl >= 0 ? 'text-emerald-400' : 'text-rose-400'}`}>{loading ? '—' : `${futuresPnl >= 0 ? '+' : ''}$${money(futuresPnl)}`}</p>
+              <p className="mt-1 text-xs text-slate-500">Futures</p>
+            </div>
           </div>
         </div>
       </section>
@@ -54,31 +62,19 @@ export default function WalletPage() {
           const locked = Number(balance.locked)
           const price = balance.assetCode === 'USDT' ? 1 : getTicker(balance.assetCode)?.price ?? 0
           return (
-            <article key={`${balance.walletType}-${balance.assetCode}`} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-              <div className="flex items-center justify-between"><span className="font-bold text-slate-900 dark:text-white">{balance.assetCode}</span><span className="text-xs text-slate-500">{balance.walletType}</span></div>
-              <p className="mt-4 text-xl font-black text-slate-900 dark:text-white">{(available + locked).toLocaleString('en-US', { maximumFractionDigits: 8 })}</p>
-              <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">≈ ${money((available + locked) * price)}{price > 1 && ` · ${fmtPrice(price)}`}</p>
-              {locked > 0 && <p className="mt-2 text-xs text-amber-600 dark:text-amber-400">{locked.toLocaleString('en-US', { maximumFractionDigits: 8 })} locked</p>}
+            <article key={`${balance.walletType}-${balance.assetCode}`} className="relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+              <div className="absolute right-0 top-0 h-16 w-16 rounded-bl-full bg-amber-400/5" />
+              <div className="relative flex items-center justify-between">
+                <div className="flex items-center gap-2"><span className="grid h-9 w-9 place-items-center rounded-full bg-slate-950 text-xs font-black text-amber-400 dark:bg-slate-800 dark:text-amber-300">{balance.assetCode.slice(0, 2)}</span><span className="font-bold text-slate-900 dark:text-white">{balance.assetCode}</span></div>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-[10px] font-bold uppercase text-slate-500 dark:bg-slate-800 dark:text-slate-400">{balance.walletType}</span>
+              </div>
+              <p className="mt-5 text-2xl font-black tracking-tight text-slate-900 dark:text-white">{(available + locked).toLocaleString('en-US', { maximumFractionDigits: 8 })}</p>
+              <div className="mt-2 flex items-center justify-between text-xs"><span className="text-slate-500 dark:text-slate-400">≈ ${money((available + locked) * price)}</span>{price > 1 && <span className="text-slate-500">{fmtPrice(price)}</span>}</div>
+              <div className="mt-4 grid grid-cols-2 border-t border-slate-100 pt-3 dark:border-slate-800"><div><p className="text-[10px] text-slate-500">Available</p><p className="mt-1 text-xs font-bold text-slate-800 dark:text-slate-200">{available.toLocaleString('en-US', { maximumFractionDigits: 8 })}</p></div><div className="border-l border-slate-100 pl-3 dark:border-slate-800"><p className="text-[10px] text-slate-500">Locked</p><p className="mt-1 text-xs font-bold text-amber-600 dark:text-amber-400">{locked.toLocaleString('en-US', { maximumFractionDigits: 8 })}</p></div></div>
             </article>
           )
         })}
         {!loading && balances.length === 0 && <p className="text-sm text-slate-500">No asset balances yet.</p>}
-      </section>
-
-      <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
-        <h2 className="text-lg font-bold text-slate-900 dark:text-white">Wallet actions</h2>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2">
-          <Link to="/wallet/deposit" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-emerald-500/10 text-emerald-500"><ArrowDown size={18} /></span>
-            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Deposit</span>
-            <span className="mt-1 block text-xs text-slate-500">Deposit address details</span>
-          </Link>
-          <Link to="/wallet/withdraw" className="rounded-2xl border border-slate-200 bg-slate-50 p-4 transition hover:border-amber-400 dark:border-slate-700 dark:bg-slate-950">
-            <span className="grid h-10 w-10 place-items-center rounded-xl bg-rose-500/10 text-rose-500"><ArrowUp size={18} /></span>
-            <span className="mt-3 block font-semibold text-slate-900 dark:text-white">Withdraw funds</span>
-            <span className="mt-1 block text-xs text-slate-500">Withdrawal details</span>
-          </Link>
-        </div>
       </section>
 
       <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
@@ -99,6 +95,18 @@ export default function WalletPage() {
               {(!summary || summary.activity.length === 0) && <tr><td colSpan={5} className="px-4 py-8 text-center text-slate-500">Your deposits and withdrawals will appear here.</td></tr>}
             </tbody>
           </table>
+        </div>
+        <div className="space-y-2 md:hidden">
+          {summary?.activity.map((activity) => (
+            <div key={activity.id} className="rounded-xl border border-slate-200 p-3 dark:border-slate-800">
+              <div className="flex items-center justify-between gap-3">
+                <div><p className="text-sm font-bold text-slate-800 dark:text-slate-100">{activity.type === 'DEPOSIT' ? 'Deposit' : 'Withdrawal'} · {activity.assetCode}</p><p className="mt-1 text-xs text-slate-500">{new Date(activity.createdAt).toLocaleString()}</p></div>
+                <div className="text-right"><p className="text-sm font-black text-slate-800 dark:text-slate-100">{Number(activity.amount).toLocaleString('en-US', { maximumFractionDigits: 8 })}</p><span className={`mt-1 inline-block rounded-full px-2 py-1 text-[9px] font-bold ${activity.status === 'PENDING' ? 'bg-amber-500/10 text-amber-500' : activity.status === 'REJECTED' ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-500'}`}>{activity.status}</span></div>
+              </div>
+              {activity.reviewNote && <p className="mt-2 text-xs text-slate-500">{activity.reviewNote}</p>}
+            </div>
+          ))}
+          {(!summary || summary.activity.length === 0) && <p className="py-8 text-center text-sm text-slate-500">Your deposits and withdrawals will appear here.</p>}
         </div>
       </section>
     </div>

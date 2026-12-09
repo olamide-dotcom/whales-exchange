@@ -69,3 +69,35 @@ input::placeholder {
   background: rgba(148, 163, 184, 0.5);
   border-radius: 999px;
 }
+
+@media (max-width: 640px) {
+  html {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    overscroll-behavior-y: none;
+  }
+
+  button,
+  a {
+    touch-action: manipulation;
+  }
+
+  header {
+    padding-top: env(safe-area-inset-top);
+  }
+
+  table {
+    font-size: 12px;
+  }
+}
+
+.dark-theme main,
+.light-theme main {
+  transition: background-color 160ms ease;
+}
+
+.app-shell {
+  overflow-x: hidden;
+}

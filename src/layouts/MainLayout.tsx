@@ -126,15 +126,25 @@ export default function MainLayout() {
       </header>
 
       <div className="mx-auto flex max-w-[1600px]">
+        {mobileOpen && (
+          <button
+            aria-label="Close navigation"
+            className="fixed inset-0 z-20 bg-slate-950/60 backdrop-blur-sm lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          />
+        )}
         <aside
-          className={`${mobileOpen ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-30 w-72 border-r border-slate-200 bg-white p-4 shadow-lg transition-transform duration-200 dark:border-slate-800 dark:bg-slate-950 lg:static lg:translate-x-0`}
+          className={`${mobileOpen ? 'translate-x-0' : '-translate-x-full'} fixed inset-y-0 left-0 z-30 w-[18rem] border-r border-slate-200 bg-white p-4 pt-[calc(env(safe-area-inset-top)+1rem)] shadow-2xl transition-transform duration-200 dark:border-slate-800 dark:bg-slate-950 lg:static lg:w-72 lg:translate-x-0 lg:pt-4 lg:shadow-none`}
         >
           <div className="flex items-center justify-between pb-4 lg:hidden">
-            <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Menu</span>
-            <button onClick={() => setMobileOpen(false)} className="text-slate-500 dark:text-slate-300">✕</button>
+            <div>
+              <p className="text-xs font-bold tracking-[0.22em] text-amber-500">WHALES</p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400">Exchange account</p>
+            </div>
+            <button onClick={() => setMobileOpen(false)} className="grid h-9 w-9 place-items-center rounded-full bg-slate-100 text-slate-500 dark:bg-slate-900 dark:text-slate-300">✕</button>
           </div>
 
-          <nav className="space-y-2 pt-2">
+          <nav className="space-y-1.5 pt-2">
             {visibleNavItems.map((item) => {
               const Icon = iconMap[item.icon] ?? Home
               return (
@@ -143,14 +153,14 @@ export default function MainLayout() {
                   to={item.path}
                   onClick={() => setMobileOpen(false)}
                   className={({ isActive }) =>
-                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
+                    `flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold transition ${
                       isActive
-                        ? 'bg-gradient-to-r from-amber-400/20 to-yellow-500/10 text-amber-500 ring-1 ring-amber-400/30'
+                        ? 'bg-amber-400 text-slate-950 shadow-sm shadow-amber-400/20'
                         : 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-900'
                     }`
                   }
                 >
-                  <Icon size={16} />
+                  <Icon size={17} />
                   {item.label}
                 </NavLink>
               )
@@ -161,13 +171,20 @@ export default function MainLayout() {
             <span className="truncate text-xs text-slate-500 dark:text-slate-400">{user?.email}</span>
             <button onClick={signOut} aria-label="Sign out" className="rounded-lg p-2 text-rose-500 hover:bg-rose-500/10"><LogOut size={16} /></button>
           </div>
-
         </aside>
 
-        <main className="min-h-screen flex-1 bg-slate-100 px-4 py-6 dark:bg-slate-950 lg:px-6">
+        <main className="min-h-screen min-w-0 flex-1 bg-slate-100 px-3 pb-[calc(env(safe-area-inset-bottom)+5.5rem)] pt-4 dark:bg-slate-950 sm:px-5 lg:px-6 lg:pb-8 lg:pt-6">
           <Outlet />
         </main>
       </div>
+
+      <nav className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.5rem)] z-40 grid grid-cols-5 rounded-2xl border border-slate-200/80 bg-white/95 px-1 py-1.5 shadow-[0_12px_40px_rgba(15,23,42,0.18)] backdrop-blur-xl dark:border-slate-700 dark:bg-slate-900/95 lg:hidden" aria-label="Mobile navigation">
+        <NavLink to="/" className={({ isActive }) => `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold ${isActive ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}><Home size={18} />Home</NavLink>
+        <NavLink to="/markets" className={({ isActive }) => `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold ${isActive ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}><TrendingUp size={18} />Markets</NavLink>
+        <NavLink to="/trade" className={({ isActive }) => `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold ${isActive ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}><TrendingUp size={18} />Trade</NavLink>
+        <NavLink to="/wallet" className={({ isActive }) => `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold ${isActive ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}><Wallet size={18} />Wallet</NavLink>
+        <NavLink to="/profile" className={({ isActive }) => `flex min-h-12 flex-col items-center justify-center gap-1 rounded-xl text-[10px] font-bold ${isActive ? 'bg-amber-400/15 text-amber-600 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}><UserRound size={18} />Profile</NavLink>
+      </nav>
     </div>
   )
 }
