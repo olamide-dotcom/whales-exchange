@@ -1,13 +1,15 @@
-import { ArrowDown, ArrowUp, RefreshCw } from 'lucide-react'
+import { ArrowDown, ArrowUp, History, RefreshCw } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { useLiveMarketTick } from '../services/useLiveTick'
 import { getTicker, fmtPrice } from '../services/marketFeed'
 import { useWalletSummary } from '../services/useWalletSummary'
 import { unrealizedFuturesPnl } from '../services/tradingEngine'
+import { useState } from 'react'
 
 const money = (value: number) => value.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 
 export default function WalletPage() {
+  const [historyOpen, setHistoryOpen] = useState(false)
   useLiveMarketTick()
   const { summary, loading, error, refresh } = useWalletSummary()
   const balances = summary?.wallets.flatMap((wallet) => wallet.balances.map((balance) => ({ ...balance, walletType: wallet.walletType }))) ?? []
@@ -29,7 +31,10 @@ export default function WalletPage() {
             <div className="relative">
               <div className="flex items-center justify-between gap-3">
                 <p className="text-xs font-bold uppercase tracking-[0.22em] text-amber-400">Funding · Spot · Futures</p>
-                <button onClick={() => void refresh()} aria-label="Refresh wallet" className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300"><RefreshCw size={15} /></button>
+                <div className="flex items-center gap-2">
+                  <button onClick={() => void refresh()} aria-label="Refresh wallet" className="grid h-9 w-9 place-items-center rounded-xl border border-white/10 bg-white/5 text-slate-300"><RefreshCw size={15} /></button>
+                  <button onClick={() => setHistoryOpen((open) => !open)} className="inline-flex h-9 items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 text-xs font-bold text-slate-300"><History size={15} /> History</button>
+                </div>
               </div>
               <h1 className="mt-5 text-sm font-medium text-slate-400">Estimated total assets</h1>
               <p className="mt-1 text-[2.25rem] font-black leading-tight tracking-tight sm:text-5xl">{loading ? '—' : `$${money(totalValue)}`} <span className="text-base font-bold text-slate-400">USDT</span></p>
@@ -109,6 +114,11 @@ export default function WalletPage() {
           {(!summary || summary.activity.length === 0) && <p className="py-8 text-center text-sm text-slate-500">Your deposits and withdrawals will appear here.</p>}
         </div>
       </section>
+
+      {historyOpen && <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+        <div className="mb-4 flex items-center justify-between"><div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Wallet history</h2><p className="mt-1 text-xs text-slate-500">All recent deposits, withdrawals, and administrator adjustments</p></div><button onClick={() => setHistoryOpen(false)} className="text-xs font-bold text-slate-500">Close</button></div>
+        <div className="space-y-2">{summary?.activity.map((activity) => <div key={activity.id} className="flex items-center justify-between rounded-xl border border-slate-100 p-3 dark:border-slate-800"><div><p className="text-sm font-bold text-slate-800 dark:text-slate-100">{activity.type.replace('_',' ')} · {activity.assetCode}</p><p className="mt-1 text-xs text-slate-500">{activity.walletType} · {new Date(activity.createdAt).toLocaleString()}</p>{activity.reviewNote && <p className="mt-1 text-xs text-slate-500">{activity.reviewNote}</p>}</div><div className="text-right"><p className="text-sm font-black text-slate-800 dark:text-slate-100">{activity.direction === 'DEBIT' ? '-' : '+'}{Number(activity.amount).toLocaleString('en-US',{maximumFractionDigits:8})}</p><p className="mt-1 text-[10px] font-bold text-slate-500">{activity.status}</p></div></div>)}{(!summary || summary.activity.length === 0) && <p className="py-8 text-center text-sm text-slate-500">No wallet history yet.</p>}</div>
+      </section>}
     </div>
   )
 }

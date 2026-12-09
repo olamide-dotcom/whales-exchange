@@ -1,6 +1,6 @@
 import { Search } from 'lucide-react'
 import { MarketTable } from '../components/MarketTable'
-import { fmtChange, fmtCompact, fmtPrice, getTickers, TRACKED_MARKETS } from '../services/marketFeed'
+import { fmtChange, fmtCompact, fmtPrice, getSourceLabel, getTickers, isLive, TRACKED_MARKETS } from '../services/marketFeed'
 import { useLiveTick } from '../services/useLiveTick'
 import { useState } from 'react'
 
@@ -56,7 +56,7 @@ export default function MarketsPage() {
         <h2 className="mb-4 text-lg font-bold text-slate-900 dark:text-white">Available USDT markets</h2>
         <MarketTable rows={rows} />
         <p className="mt-3 flex items-center justify-end gap-2 text-xs text-slate-400">
-          <span className="h-2 w-2 animate-pulse rounded-full bg-emerald-500" /> Reference prices · updated when available
+          <span className={`h-2 w-2 animate-pulse rounded-full ${isLive() ? 'bg-emerald-500' : 'bg-amber-500'}`} /> {getSourceLabel()} · {isLive() ? 'streaming public market data' : 'local fallback feed'}
         </p>
       </div>
     </div>

@@ -8,6 +8,7 @@ import {
   fmtCompact,
   fmtPrice,
   getTicker,
+  getSourceLabel,
   TRACKED_MARKETS,
   type BookLevel,
   type TapeTrade,
@@ -34,6 +35,7 @@ export default function TradePage() {
   const [book, setBook] = useState<BookLevel[]>([])
   const [tape, setTape] = useState<TapeTrade[]>([])
   const [candles, setCandles] = useState<number[]>([])
+  const [timeframe, setTimeframe] = useState('1m')
 
   useEffect(() => {
     const requested = searchParams.get('symbol')?.toUpperCase()
@@ -150,7 +152,8 @@ export default function TradePage() {
               <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <CandlestickChart size={16} />
                 <span>Realtime</span>
-                <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-200">Reference price chart</span>
+                <span className="rounded-full bg-slate-100 px-2 py-1 text-slate-700 dark:bg-slate-800 dark:text-slate-200">{getSourceLabel()}</span>
+                <div className="ml-1 flex gap-1">{['1m','5m','15m','1h','4h'].map((frame) => <button key={frame} onClick={() => setTimeframe(frame)} className={`rounded-md px-2 py-1 text-[10px] font-bold ${timeframe === frame ? 'bg-amber-400 text-slate-950' : 'text-slate-500'}`}>{frame}</button>)}</div>
               </div>
               <div className="flex items-center gap-2 text-sm text-slate-500 dark:text-slate-400">
                 <Activity size={16} />

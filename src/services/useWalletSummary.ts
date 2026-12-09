@@ -10,13 +10,14 @@ export type WalletBalance = {
 
 export type WalletActivity = {
   id: string
-  type: 'DEPOSIT' | 'WITHDRAWAL'
+  type: string
   assetCode: string
   amount: string
   status: string
   reviewNote?: string | null
   walletType: string
   createdAt: string
+  direction?: 'CREDIT' | 'DEBIT'
 }
 
 export type WalletSummary = {

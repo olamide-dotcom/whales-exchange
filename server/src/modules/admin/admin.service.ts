@@ -247,6 +247,165 @@ export class AdminService {
     return { assetCode: asset.code, message: 'Live market price restored for this user' }
   }
 
+  async getUserTransactions(userId: string) {
+    await this.requireUser(userId)
+    const entries = await this.prisma.ledgerEntry.findMany({
+      where: { wallet: { is: { userId } } },
+      include: { asset: { select: { code: true, name: true } }, wallet: { select: { walletType: true } } },
+      orderBy: { createdAt: 'desc' },
+      take: 100,
+    })
+    return entries.map((entry) => ({
+      id: entry.id,
+      entryType: entry.entryType,
+      direction: entry.direction,
+      assetCode: entry.asset.code,
+      assetName: entry.asset.name,
+      walletType: entry.wallet.walletType,
+      amount: entry.amount.toString(),
+      description: entry.description,
+      balanceAfter: entry.balanceAfter.toString(),
+      createdAt: entry.createdAt,
+    }))
+  }
+
+  async createUserTransaction(adminId: string, userId: string, dto: {
+    entryType: 'DEMO_CREDIT' | 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER' | 'TRADE' | 'P2P_ESCROW' | 'P2P_RELEASE' | 'EARN' | 'FEE'
+    direction: 'CREDIT' | 'DEBIT'
+    assetCode: string
+    walletType: 'SPOT' | 'FUNDING' | 'FUTURES' | 'P2P' | 'EARN'
+    amount: number
+    description?: string
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      await this.requireUser(userId, tx)
+      const amount = new Prisma.Decimal(dto.amount)
+      const [asset, wallet] = await Promise.all([
+        tx.asset.findFirst({ where: { code: dto.assetCode.toUpperCase(), status: 'ACTIVE' } }),
+        tx.wallet.findFirst({ where: { userId, walletType: dto.walletType, status: 'ACTIVE' } }),
+      ])
+      if (!asset) throw new BadRequestException('Unsupported asset')
+      if (!wallet) throw new NotFoundException(`${dto.walletType} wallet was not found`)
+
+      let balance = await tx.walletBalance.findUnique({ where: { walletId_assetId: { walletId: wallet.id, assetId: asset.id } } })
+      if (!balance) balance = await tx.walletBalance.create({ data: { walletId: wallet.id, assetId: asset.id, available: 0, locked: 0 } })
+
+      if (dto.direction === 'CREDIT') {
+        balance = await tx.walletBalance.update({ where: { id: balance.id }, data: { available: { increment: amount } } })
+      } else {
+        const debit = await tx.walletBalance.updateMany({ where: { id: balance.id, available: { gte: amount } }, data: { available: { decrement: amount } } })
+        if (!debit.count) throw new BadRequestException(`Insufficient available ${asset.code} balance`)
+        balance = await tx.walletBalance.findUniqueOrThrow({ where: { id: balance.id } })
+      }
+
+      const entry = await tx.ledgerEntry.create({
+        data: {
+          walletId: wallet.id,
+          assetId: asset.id,
+          entryType: dto.entryType,
+          direction: dto.direction,
+          amount,
+          balanceAfter: balance.available,
+          referenceType: 'ADMIN_TRANSACTION',
+          referenceId: `admin:${adminId}:${Date.now()}`,
+          description: dto.description?.trim() || `${dto.entryType.replace('_', ' ')} adjusted by administrator`,
+          actorUserId: adminId,
+        },
+      })
+      await tx.auditLog.create({ data: { actorUserId: adminId, action: 'WALLET_TRANSACTION_CREATED', entityType: 'LedgerEntry', entityId: entry.id, metadata: { userId, assetCode: asset.code, walletType: dto.walletType, direction: dto.direction, amount: amount.toString() } } })
+      return { id: entry.id, message: 'Transaction added to wallet history' }
+    })
+  }
+
+  async updateUserTransaction(adminId: string, userId: string, transactionId: string, dto: {
+    entryType: 'DEMO_CREDIT' | 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER' | 'TRADE' | 'P2P_ESCROW' | 'P2P_RELEASE' | 'EARN' | 'FEE'
+    direction: 'CREDIT' | 'DEBIT'
+    assetCode: string
+    walletType: 'SPOT' | 'FUNDING' | 'FUTURES' | 'P2P' | 'EARN'
+    amount: number
+    description?: string
+  }) {
+    return this.prisma.$transaction(async (tx) => {
+      const old = await tx.ledgerEntry.findFirst({ where: { id: transactionId, wallet: { is: { userId } } }, include: { wallet: true, asset: true } })
+      if (!old) throw new NotFoundException('Transaction was not found')
+
+      if (old.direction === 'CREDIT') {
+        const reverse = await tx.walletBalance.updateMany({ where: { walletId: old.walletId, assetId: old.assetId, available: { gte: old.amount } }, data: { available: { decrement: old.amount } } })
+        if (!reverse.count) throw new BadRequestException('The old credit cannot be reversed from the current balance')
+      } else {
+        await tx.walletBalance.updateMany({ where: { walletId: old.walletId, assetId: old.assetId }, data: { available: { increment: old.amount } } })
+      }
+
+      const [asset, wallet] = await Promise.all([
+        tx.asset.findFirst({ where: { code: dto.assetCode.toUpperCase(), status: 'ACTIVE' } }),
+        tx.wallet.findFirst({ where: { userId, walletType: dto.walletType, status: 'ACTIVE' } }),
+      ])
+      if (!asset) throw new BadRequestException('Unsupported asset')
+      if (!wallet) throw new NotFoundException(`${dto.walletType} wallet was not found`)
+      let balance = await tx.walletBalance.findUnique({ where: { walletId_assetId: { walletId: wallet.id, assetId: asset.id } } })
+      if (!balance) balance = await tx.walletBalance.create({ data: { walletId: wallet.id, assetId: asset.id, available: 0, locked: 0 } })
+      const amount = new Prisma.Decimal(dto.amount)
+      if (dto.direction === 'CREDIT') {
+        balance = await tx.walletBalance.update({ where: { id: balance.id }, data: { available: { increment: amount } } })
+      } else {
+        const debit = await tx.walletBalance.updateMany({ where: { id: balance.id, available: { gte: amount } }, data: { available: { decrement: amount } } })
+        if (!debit.count) throw new BadRequestException(`Insufficient available ${asset.code} balance`)
+        balance = await tx.walletBalance.findUniqueOrThrow({ where: { id: balance.id } })
+      }
+
+      const updated = await tx.ledgerEntry.update({ where: { id: old.id }, data: { walletId: wallet.id, assetId: asset.id, entryType: dto.entryType, direction: dto.direction, amount, balanceAfter: balance.available, description: dto.description?.trim() || null } })
+      await tx.auditLog.create({ data: { actorUserId: adminId, action: 'WALLET_TRANSACTION_UPDATED', entityType: 'LedgerEntry', entityId: old.id, metadata: { userId, amount: amount.toString(), assetCode: asset.code } } })
+      return { id: updated.id, message: 'Transaction history updated' }
+    })
+  }
+
+  async deleteUserTransaction(adminId: string, userId: string, transactionId: string) {
+    return this.prisma.$transaction(async (tx) => {
+      const entry = await tx.ledgerEntry.findFirst({ where: { id: transactionId, wallet: { is: { userId } } }, include: { asset: { select: { code: true } } } })
+      if (!entry) throw new NotFoundException('Transaction was not found')
+      if (entry.direction === 'CREDIT') {
+        const reverse = await tx.walletBalance.updateMany({ where: { walletId: entry.walletId, assetId: entry.assetId, available: { gte: entry.amount } }, data: { available: { decrement: entry.amount } } })
+        if (!reverse.count) throw new BadRequestException('The credit transaction cannot be reversed from the current balance')
+      } else {
+        await tx.walletBalance.updateMany({ where: { walletId: entry.walletId, assetId: entry.assetId }, data: { available: { increment: entry.amount } } })
+      }
+      await tx.ledgerEntry.delete({ where: { id: transactionId } })
+      await tx.auditLog.create({ data: { actorUserId: adminId, action: 'WALLET_TRANSACTION_DELETED', entityType: 'LedgerEntry', entityId: transactionId, metadata: { userId, assetCode: entry.asset.code } } })
+      return { id: transactionId, message: 'Transaction removed from wallet history' }
+    })
+  }
+
+  async getUserBalances(userId: string) {
+    await this.requireUser(userId)
+    const wallet = await this.prisma.wallet.findFirst({ where: { userId, walletType: 'SPOT', status: 'ACTIVE' } })
+    if (!wallet) return []
+    const balances = await this.prisma.walletBalance.findMany({ where: { walletId: wallet.id }, include: { asset: { select: { code: true, name: true } } }, orderBy: { asset: { code: 'asc' } } })
+    return balances.map((item) => ({ assetCode: item.asset.code, assetName: item.asset.name, available: item.available.toString(), locked: item.locked.toString() }))
+  }
+
+  async setUserBalance(adminId: string, userId: string, assetCode: string, amountInput: number) {
+    if (!Number.isFinite(amountInput) || amountInput < 0) throw new BadRequestException('Enter a valid balance')
+    return this.prisma.$transaction(async (tx) => {
+      await this.requireUser(userId, tx)
+      const [asset, wallet] = await Promise.all([
+        tx.asset.findFirst({ where: { code: assetCode.toUpperCase(), status: 'ACTIVE' } }),
+        tx.wallet.findFirst({ where: { userId, walletType: 'SPOT', status: 'ACTIVE' } }),
+      ])
+      if (!asset) throw new BadRequestException('Unsupported asset')
+      if (!wallet) throw new NotFoundException('Spot wallet was not found')
+      const balance = await tx.walletBalance.upsert({
+        where: { walletId_assetId: { walletId: wallet.id, assetId: asset.id } },
+        create: { walletId: wallet.id, assetId: asset.id, available: new Prisma.Decimal(amountInput), locked: 0 },
+        update: { available: new Prisma.Decimal(amountInput) },
+      })
+      await tx.ledgerEntry.create({
+        data: { walletId: wallet.id, assetId: asset.id, entryType: 'DEMO_CREDIT', direction: 'CREDIT', amount: new Prisma.Decimal(amountInput), balanceAfter: balance.available, referenceType: 'ADMIN_BALANCE', referenceId: `admin-balance:${wallet.id}:${asset.id}:${Date.now()}`, description: 'Available balance adjusted by administrator', actorUserId: adminId },
+      })
+      await tx.auditLog.create({ data: { actorUserId: adminId, action: 'USER_BALANCE_UPDATED', entityType: 'WalletBalance', entityId: balance.id, metadata: { userId, assetCode: asset.code, amount: amountInput } } })
+      return { assetCode: asset.code, assetName: asset.name, available: balance.available.toString(), locked: balance.locked.toString() }
+    })
+  }
+
   private async requireUser(userId: string, client: Prisma.TransactionClient | PrismaService = this.prisma) {
     const user = await client.user.findFirst({ where: { id: userId, deletedAt: null }, select: { id: true } })
     if (!user) throw new NotFoundException('User was not found')

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Check, Coins, Copy, RefreshCw, ShieldCheck, SlidersHorizontal, WalletCards, X } from 'lucide-react'
+import { Check, Coins, Copy, History, Pencil, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, WalletCards, X } from 'lucide-react'
 import { useAuth } from '../services/AuthContext'
 import { apiRequest } from '../services/api'
 
@@ -36,6 +36,18 @@ type Address = { id: string; assetCode: string; assetName: string; network: stri
 type UserBalance = { assetCode: string; assetName: string; available: string; locked: string }
 type PriceOverride = { assetCode: string; price: string; updatedAt: string }
 type Summary = { totalUsers: number; pendingKyc: number; pendingDeposits: number; rejectedDeposits: number }
+type AdminTransaction = {
+  id: string
+  entryType: string
+  direction: 'CREDIT' | 'DEBIT'
+  assetCode: string
+  assetName: string
+  walletType: string
+  amount: string
+  description: string | null
+  balanceAfter: string
+  createdAt: string
+}
 
 const assets = ['USDT', 'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX']
 const tabs = [
@@ -44,6 +56,7 @@ const tabs = [
   { key: 'balances', label: 'User balances', icon: Coins },
   { key: 'addresses', label: 'User addresses', icon: Copy },
   { key: 'prices', label: 'User prices', icon: SlidersHorizontal },
+  { key: 'history', label: 'Transaction history', icon: History },
 ] as const
 type Tab = typeof tabs[number]['key']
 
@@ -62,6 +75,7 @@ export default function AdminPage() {
   const [addresses, setAddresses] = useState<Address[]>([])
   const [overrides, setOverrides] = useState<PriceOverride[]>([])
   const [balances, setBalances] = useState<UserBalance[]>([])
+  const [transactions, setTransactions] = useState<AdminTransaction[]>([])
   const [assetCode, setAssetCode] = useState('USDT')
   const [network, setNetwork] = useState('')
   const [address, setAddress] = useState('')
@@ -71,6 +85,14 @@ export default function AdminPage() {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
+
+  const [txAsset, setTxAsset] = useState('USDT')
+  const [txWallet, setTxWallet] = useState('SPOT')
+  const [txEntryType, setTxEntryType] = useState('DEPOSIT')
+  const [txDirection, setTxDirection] = useState<'CREDIT' | 'DEBIT'>('CREDIT')
+  const [txAmount, setTxAmount] = useState('')
+  const [txDescription, setTxDescription] = useState('')
+  const [editingTransactionId, setEditingTransactionId] = useState('')
 
   const refreshDashboard = useCallback(async () => {
     try {
@@ -113,16 +135,24 @@ export default function AdminPage() {
   }, [user?.isAdmin, refreshDashboard])
 
   useEffect(() => {
-    if (!selectedUserId || (tab !== 'addresses' && tab !== 'prices' && tab !== 'balances')) {
+    if (!selectedUserId || (tab !== 'addresses' && tab !== 'prices' && tab !== 'balances' && tab !== 'history')) {
       setAddresses([])
       setOverrides([])
       setBalances([])
+      setTransactions([])
       return
     }
     let active = true
     setAddresses([])
     setOverrides([])
     setBalances([])
+    setTransactions([])
+    if (tab === 'history') {
+      apiRequest<AdminTransaction[]>(`/admin/users/${selectedUserId}/transactions`)
+        .then((nextTransactions) => { if (active) setTransactions(nextTransactions) })
+        .catch((caught) => { if (active) setError(caught instanceof Error ? caught.message : 'Could not load transaction history') })
+      return () => { active = false }
+    }
     if (tab === 'balances') {
       apiRequest<UserBalance[]>(`/admin/users/${selectedUserId}/balances`)
         .then((nextBalances) => { if (active) setBalances(nextBalances) })
@@ -248,6 +278,48 @@ export default function AdminPage() {
     }
   }
 
+  async function saveTransaction(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!selectedUserId || txAmount === '') return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const payload = { entryType: txEntryType, direction: txDirection, assetCode: txAsset, walletType: txWallet, amount: Number(txAmount), description: txDescription }
+      const result = await apiRequest<{ message: string }>(editingTransactionId
+        ? `/admin/users/${selectedUserId}/transactions/${editingTransactionId}`
+        : `/admin/users/${selectedUserId}/transactions`, {
+        method: editingTransactionId ? 'PUT' : 'POST', body: JSON.stringify(payload),
+      })
+      setNotice(result.message)
+      setEditingTransactionId(''); setTxAmount(''); setTxDescription('')
+      setTransactions(await apiRequest<AdminTransaction[]>(`/admin/users/${selectedUserId}/transactions`))
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not save transaction')
+    } finally { setBusy(false) }
+  }
+
+  function editTransaction(transaction: AdminTransaction) {
+    setEditingTransactionId(transaction.id)
+    setTxAsset(transaction.assetCode)
+    setTxWallet(transaction.walletType)
+    setTxEntryType(transaction.entryType)
+    setTxDirection(transaction.direction)
+    setTxAmount(transaction.amount)
+    setTxDescription(transaction.description ?? '')
+  }
+
+  async function deleteTransaction(transactionId: string) {
+    if (!selectedUserId) return
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await apiRequest<{ message: string }>(`/admin/users/${selectedUserId}/transactions/${transactionId}`, { method: 'DELETE' })
+      setTransactions((current) => current.filter((item) => item.id !== transactionId))
+      setNotice(result.message)
+      if (editingTransactionId === transactionId) { setEditingTransactionId(''); setTxAmount(''); setTxDescription('') }
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : 'Could not remove transaction')
+    } finally { setBusy(false) }
+  }
+
   if (!user?.isAdmin) {
     return <section className={panel}><h1 className="text-2xl font-black text-slate-900 dark:text-white">Administrator access required</h1><p className="mt-2 text-sm text-slate-500">This page is available only to accounts with the ADMIN role.</p></section>
   }
@@ -299,7 +371,7 @@ export default function AdminPage() {
         </article>)}
       </section>}
 
-      {(tab === 'addresses' || tab === 'prices' || tab === 'balances') && <section className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
+      {(tab === 'addresses' || tab === 'prices' || tab === 'balances' || tab === 'history') && <section className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <div className={`${panel} space-y-4`}>
           <h2 className="text-lg font-bold text-slate-900 dark:text-white">Choose user account</h2>
           <input value={userSearch} onChange={(event) => setUserSearch(event.target.value)} className={input} placeholder="Search by name or email" aria-label="Search users by name or email" />
@@ -327,7 +399,7 @@ export default function AdminPage() {
             <button disabled={busy || !selectedUserId} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'Saving…' : 'Set price'}</button>
           </form>
           <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Current overrides</h3>{overrides.map((item) => <div key={item.assetCode} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><span className="font-semibold text-slate-900 dark:text-white">{item.assetCode}</span><span className="text-sm text-slate-600 dark:text-slate-300">${Number(item.price).toLocaleString('en-US', { maximumFractionDigits: 8 })}</span><button disabled={busy} onClick={() => void clearPrice(item.assetCode)} className="text-xs font-semibold text-rose-500 disabled:opacity-50">Restore market price</button></div>)}{overrides.length === 0 && <p className="text-sm text-slate-500">No per-user price overrides.</p>}</div>
-        </div> : <div className={`${panel} space-y-5`}>
+        </div> : tab === 'balances' ? <div className={`${panel} space-y-5`}>
           <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Set user available balance</h2><p className="mt-1 text-sm text-slate-500">Set the selected user's available amount for an asset. Locked funds stay reserved. Every change is written to wallet activity.</p></div>
           <form onSubmit={saveBalance} className="grid gap-3 sm:grid-cols-[0.7fr_1fr_auto] sm:items-end">
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Asset<select required value={assetCode} onChange={(event) => setAssetCode(event.target.value)} className={`${input} mt-2`}>{assets.map((asset) => <option key={asset}>{asset}</option>)}</select></label>
@@ -335,6 +407,36 @@ export default function AdminPage() {
             <button disabled={busy || !selectedUserId || balanceAmount === ''} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'Saving…' : 'Set balance'}</button>
           </form>
           <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Current wallet balances</h3>{balances.map((item) => <div key={item.assetCode} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><div><span className="font-semibold text-slate-900 dark:text-white">{item.assetCode}</span><span className="ml-2 text-xs text-slate-500">{item.assetName}</span></div><div className="text-right text-sm text-slate-600 dark:text-slate-300"><span>{Number(item.available).toLocaleString('en-US', { maximumFractionDigits: 8 })} available</span><span className="ml-3 text-xs text-slate-500">{Number(item.locked).toLocaleString('en-US', { maximumFractionDigits: 8 })} locked</span></div></div>)}{balances.length === 0 && <p className="text-sm text-slate-500">No asset balances exist for this user's spot wallet yet.</p>}</div>
+        </div> : <div className={`${panel} space-y-5`}>
+          <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Transaction history</h2><p className="mt-1 text-sm text-slate-500">Add, edit, or remove wallet ledger entries. Balance changes are applied automatically.</p></div>
+          {loading && <p className="text-sm text-slate-500">Loading transaction history…</p>}
+          {!loading && transactions.length === 0 && <p className="rounded-xl bg-slate-50 p-8 text-center text-sm text-slate-500 dark:bg-slate-950">No transactions found for this user.</p>}
+          <div className="grid gap-4">
+            {transactions.map((item) => <div key={item.id} className="rounded-xl border border-slate-200 bg-white p-4 shadow-sm dark:border-slate-800 dark:bg-slate-900/80">
+              <div className="flex flex-wrap items-center justify-between gap-4">
+                <div className="flex-1">
+                  <p className="text-sm font-medium text-slate-700 dark:text-slate-300">{item.entryType} {item.direction === 'CREDIT' ? 'credited' : 'debited'} to {item.walletType}</p>
+                  <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{Number(item.amount).toLocaleString('en-US', { maximumFractionDigits: 8 })} {item.assetCode}</p>
+                </div>
+                <time dateTime={item.createdAt} className="whitespace-nowrap text-xs text-slate-500">{new Date(item.createdAt).toLocaleString()}</time>
+              </div>
+              {item.description && <p className="mt-2 text-sm text-slate-500">{item.description}</p>}
+              <p className="mt-2 text-xs text-slate-400">Balance after transaction: {Number(item.balanceAfter).toLocaleString('en-US', { maximumFractionDigits: 8 })} {item.assetCode}</p>
+              <div className="mt-3 flex items-center justify-end gap-2"><button type="button" onClick={() => editTransaction(item)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-3 py-2 text-xs font-semibold text-slate-600 dark:border-slate-700 dark:text-slate-300"><Pencil size={13} /> Edit</button><button type="button" disabled={busy} onClick={() => void deleteTransaction(item.id)} className="inline-flex items-center gap-1 rounded-lg bg-rose-500/10 px-3 py-2 text-xs font-semibold text-rose-500"><Trash2 size={13} /> Remove</button></div>
+            </div>)}
+          </div>
+
+          {/* TRANSACTION_EDITOR */}
+          <form onSubmit={saveTransaction} className="grid gap-3 rounded-xl border border-slate-200 p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800">
+            <label className="text-xs font-medium text-slate-500">Type<select value={txEntryType} onChange={(e) => setTxEntryType(e.target.value)} className={`${input} mt-1`}>{['DEPOSIT','WITHDRAWAL','TRANSFER','TRADE','P2P_ESCROW','P2P_RELEASE','EARN','FEE','DEMO_CREDIT'].map((type) => <option key={type}>{type}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-500">Asset<select value={txAsset} onChange={(e) => setTxAsset(e.target.value)} className={`${input} mt-1`}>{assets.map((asset) => <option key={asset}>{asset}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-500">Wallet<select value={txWallet} onChange={(e) => setTxWallet(e.target.value)} className={`${input} mt-1`}>{['SPOT','FUNDING','FUTURES','P2P','EARN'].map((wallet) => <option key={wallet}>{wallet}</option>)}</select></label>
+            <label className="text-xs font-medium text-slate-500">Direction<select value={txDirection} onChange={(e) => setTxDirection(e.target.value as 'CREDIT' | 'DEBIT')} className={`${input} mt-1`}><option>CREDIT</option><option>DEBIT</option></select></label>
+            <label className="text-xs font-medium text-slate-500 sm:col-span-2">Amount<input required type="number" min="0.00000001" step="0.00000001" value={txAmount} onChange={(e) => setTxAmount(e.target.value)} className={`${input} mt-1`} placeholder="0.00" /></label>
+            <label className="text-xs font-medium text-slate-500 sm:col-span-2">Description<input value={txDescription} onChange={(e) => setTxDescription(e.target.value)} maxLength={300} className={`${input} mt-1`} placeholder="Transaction note" /></label>
+            <button disabled={busy || !selectedUserId || txAmount === ''} className="rounded-xl bg-amber-400 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50 lg:col-span-4">{editingTransactionId ? 'Save transaction changes' : 'Add transaction'}</button>
+            {editingTransactionId && <button type="button" onClick={() => { setEditingTransactionId(''); setTxAmount(''); setTxDescription('') }} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-slate-600 lg:col-span-4 dark:border-slate-700">Cancel editing</button>}
+          </form>
         </div>}
       </section>}
     </div>

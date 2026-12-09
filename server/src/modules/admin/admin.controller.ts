@@ -42,6 +42,41 @@ class UserPriceDto {
   price!: number
 }
 
+class AdminTransactionDto {
+  @IsIn(['DEMO_CREDIT', 'DEPOSIT', 'WITHDRAWAL', 'TRANSFER', 'TRADE', 'P2P_ESCROW', 'P2P_RELEASE', 'EARN', 'FEE'])
+  entryType!: 'DEMO_CREDIT' | 'DEPOSIT' | 'WITHDRAWAL' | 'TRANSFER' | 'TRADE' | 'P2P_ESCROW' | 'P2P_RELEASE' | 'EARN' | 'FEE'
+
+  @IsIn(['CREDIT', 'DEBIT'])
+  direction!: 'CREDIT' | 'DEBIT'
+
+  @IsString()
+  @IsIn(['USDT', 'BTC', 'ETH', 'SOL', 'BNB', 'XRP', 'ADA', 'DOGE', 'AVAX'])
+  assetCode!: string
+
+  @IsString()
+  @IsIn(['SPOT', 'FUNDING', 'FUTURES', 'P2P', 'EARN'])
+  walletType!: 'SPOT' | 'FUNDING' | 'FUTURES' | 'P2P' | 'EARN'
+
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(0.00000001)
+  @Max(1000000000000)
+  amount!: number
+
+  @IsOptional()
+  @IsString()
+  @MaxLength(300)
+  description?: string
+}
+
+class UserBalanceDto {
+  @Type(() => Number)
+  @IsNumber({ maxDecimalPlaces: 8 })
+  @Min(0)
+  @Max(1000000000000)
+  amount!: number
+}
+
 @Controller('admin')
 @UseGuards(AuthGuard, AdminGuard)
 export class AdminController {
@@ -100,5 +135,35 @@ export class AdminController {
   @Delete('users/:userId/price-overrides/:assetCode')
   clearUserPriceOverride(@CurrentUser() admin: AuthenticatedUser, @Param('userId') userId: string, @Param('assetCode') assetCode: string) {
     return this.adminService.clearUserPriceOverride(admin.id, userId, assetCode)
+  }
+
+  @Get('users/:userId/transactions')
+  getUserTransactions(@Param('userId') userId: string) {
+    return this.adminService.getUserTransactions(userId)
+  }
+
+  @Post('users/:userId/transactions')
+  createUserTransaction(@CurrentUser() admin: AuthenticatedUser, @Param('userId') userId: string, @Body() dto: AdminTransactionDto) {
+    return this.adminService.createUserTransaction(admin.id, userId, dto)
+  }
+
+  @Put('users/:userId/transactions/:transactionId')
+  updateUserTransaction(@CurrentUser() admin: AuthenticatedUser, @Param('userId') userId: string, @Param('transactionId') transactionId: string, @Body() dto: AdminTransactionDto) {
+    return this.adminService.updateUserTransaction(admin.id, userId, transactionId, dto)
+  }
+
+  @Delete('users/:userId/transactions/:transactionId')
+  deleteUserTransaction(@CurrentUser() admin: AuthenticatedUser, @Param('userId') userId: string, @Param('transactionId') transactionId: string) {
+    return this.adminService.deleteUserTransaction(admin.id, userId, transactionId)
+  }
+
+  @Get('users/:userId/balances')
+  getUserBalances(@Param('userId') userId: string) {
+    return this.adminService.getUserBalances(userId)
+  }
+
+  @Put('users/:userId/balances/:assetCode')
+  setUserBalance(@CurrentUser() admin: AuthenticatedUser, @Param('userId') userId: string, @Param('assetCode') assetCode: string, @Body() dto: UserBalanceDto) {
+    return this.adminService.setUserBalance(admin.id, userId, assetCode, dto.amount)
   }
 }

@@ -15,7 +15,7 @@ export class WalletsService {
       orderBy: { createdAt: 'asc' },
     })
 
-    const [deposits, withdrawals] = await Promise.all([
+    const [deposits, withdrawals, ledgerEntries] = await Promise.all([
       this.prisma.deposit.findMany({
         where: { wallet: { is: { userId } } },
         include: { asset: true, wallet: { select: { walletType: true } } },
@@ -24,6 +24,12 @@ export class WalletsService {
       }),
       this.prisma.withdrawal.findMany({
         where: { wallet: { is: { userId } } },
+        include: { asset: true, wallet: { select: { walletType: true } } },
+        orderBy: { createdAt: 'desc' },
+        take: 20,
+      }),
+      this.prisma.ledgerEntry.findMany({
+        where: { wallet: { is: { userId } }, referenceType: 'ADMIN_TRANSACTION' },
         include: { asset: true, wallet: { select: { walletType: true } } },
         orderBy: { createdAt: 'desc' },
         take: 20,
@@ -47,6 +53,17 @@ export class WalletsService {
         assetCode: entry.asset.code,
         amount: entry.amount.toString(),
         status: entry.status,
+        walletType: entry.wallet.walletType,
+        createdAt: entry.createdAt,
+      })),
+      ...ledgerEntries.map((entry) => ({
+        id: entry.id,
+        type: entry.entryType,
+        assetCode: entry.asset.code,
+        amount: entry.amount.toString(),
+        status: 'COMPLETED',
+        direction: entry.direction,
+        reviewNote: entry.description,
         walletType: entry.wallet.walletType,
         createdAt: entry.createdAt,
       })),
