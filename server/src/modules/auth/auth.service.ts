@@ -4,7 +4,6 @@ import { Prisma } from '@prisma/client'
 import * as argon2 from 'argon2'
 import { PrismaService } from '../../common/prisma/prisma.service'
 
-const DEMO_STARTING_BALANCE = '10000'
 const SESSION_DURATION_MS = 12 * 60 * 60 * 1000
 
 export type AuthenticatedUser = {
@@ -90,29 +89,8 @@ export class AuthService {
             label: 'Simulation wallet',
           },
         })
-        const balance = await tx.walletBalance.create({
-          data: {
-            walletId: wallet.id,
-            assetId: usdt.id,
-            available: DEMO_STARTING_BALANCE,
-            locked: '0',
-          },
-        })
-
-        await tx.ledgerEntry.create({
-          data: {
-            walletId: wallet.id,
-            assetId: usdt.id,
-            entryType: 'DEMO_CREDIT',
-            direction: 'CREDIT',
-            amount: DEMO_STARTING_BALANCE,
-            balanceAfter: balance.available,
-            referenceType: 'DEMO_ACCOUNT',
-            referenceId: createdUser.id,
-            description: 'Initial simulated USDT balance',
-            actorUserId: createdUser.id,
-            idempotencyKey: `demo-credit:${createdUser.id}`,
-          },
+        await tx.walletBalance.create({
+          data: { walletId: wallet.id, assetId: usdt.id, available: '0', locked: '0' },
         })
 
         return createdUser
@@ -147,6 +125,8 @@ export class AuthService {
   }
 
   private async createSession(user: { id: string; email: string; createdAt: Date }) {
+    await this.resetLegacyDemoCredit(user.id)
+
     const adminRole = await this.prisma.userRole.findFirst({
       where: { userId: user.id, role: { is: { name: 'ADMIN' } } },
       select: { id: true },
@@ -164,5 +144,27 @@ export class AuthService {
       user: { id: user.id, email: user.email, createdAt: user.createdAt, isAdmin: Boolean(adminRole) },
       sessionId: session.id,
     }
+  }
+
+  private async resetLegacyDemoCredit(userId: string) {
+    await this.prisma.$transaction(async (tx) => {
+      const legacy = await tx.ledgerEntry.findFirst({
+        where: { referenceType: 'DEMO_ACCOUNT', wallet: { is: { userId } } },
+        include: { wallet: true },
+      })
+      if (!legacy) return
+
+      const balance = await tx.walletBalance.findUnique({
+        where: { walletId_assetId: { walletId: legacy.walletId, assetId: legacy.assetId } },
+      })
+      if (balance) {
+        const remaining = balance.available.minus(legacy.amount)
+        await tx.walletBalance.update({
+          where: { id: balance.id },
+          data: { available: remaining.isNegative() ? new Prisma.Decimal(0) : remaining },
+        })
+      }
+      await tx.ledgerEntry.delete({ where: { id: legacy.id } })
+    })
   }
 }

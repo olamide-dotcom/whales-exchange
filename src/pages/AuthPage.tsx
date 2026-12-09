@@ -118,9 +118,6 @@ export default function AuthPage({ mode }: { mode: 'login' | 'register' }) {
             {isRegister ? 'Sign in' : 'Create an account'}
           </Link>
         </p>
-        <p className="mt-5 rounded-xl border border-amber-400/20 bg-amber-400/5 p-3 text-xs leading-5 text-amber-200/80">
-          Balances and trades shown here are not connected to live financial services. Cryptocurrency transfers are not processed on this site.
-        </p>
       </section>
     </main>
   )

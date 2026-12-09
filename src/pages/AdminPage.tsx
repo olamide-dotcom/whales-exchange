@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react
 import { Check, Coins, Copy, History, Pencil, RefreshCw, ShieldCheck, SlidersHorizontal, Trash2, WalletCards, X } from 'lucide-react'
 import { useAuth } from '../services/AuthContext'
 import { apiRequest } from '../services/api'
+import { getTicker } from '../services/marketFeed'
 
 type AdminUser = {
   id: string
@@ -80,6 +81,7 @@ export default function AdminPage() {
   const [network, setNetwork] = useState('')
   const [address, setAddress] = useState('')
   const [price, setPrice] = useState('')
+  const [priceChangePercent, setPriceChangePercent] = useState('5')
   const [balanceAmount, setBalanceAmount] = useState('')
   const [loading, setLoading] = useState(true)
   const [busy, setBusy] = useState(false)
@@ -320,6 +322,14 @@ export default function AdminPage() {
     } finally { setBusy(false) }
   }
 
+  function adjustPriceAnchor(percent: number) {
+    const override = overrides.find((item) => item.assetCode === assetCode)
+    const base = override ? Number(override.price) : getTicker(assetCode)?.marketPrice ?? getTicker(assetCode)?.price ?? 0
+    if (base <= 0) return
+    const adjusted = base * (1 + percent / 100)
+    setPrice(adjusted.toFixed(assetCode === 'BTC' || assetCode === 'ETH' || assetCode === 'SOL' || assetCode === 'BNB' ? 2 : 8))
+  }
+
   if (!user?.isAdmin) {
     return <section className={panel}><h1 className="text-2xl font-black text-slate-900 dark:text-white">Administrator access required</h1><p className="mt-2 text-sm text-slate-500">This page is available only to accounts with the ADMIN role.</p></section>
   }
@@ -398,6 +408,7 @@ export default function AdminPage() {
             <label className="text-sm font-medium text-slate-700 dark:text-slate-200">Displayed price<input required type="number" min="0.00000001" max="1000000000000" step="0.00000001" value={price} onChange={(event) => setPrice(event.target.value)} className={`${input} mt-2`} placeholder="Price in USDT" /></label>
             <button disabled={busy || !selectedUserId} className="rounded-xl bg-gradient-to-r from-amber-400 to-yellow-500 px-4 py-3 text-sm font-bold text-slate-950 disabled:opacity-50">{busy ? 'Saving…' : 'Set price'}</button>
           </form>
+          <div className="flex flex-wrap items-center gap-2 rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><span className="mr-1 text-xs font-bold text-slate-500">Quick adjust</span>{[-10,-5,-1,1,5,10,30].map((percent) => <button key={percent} type="button" onClick={() => adjustPriceAnchor(percent)} className={`rounded-lg px-3 py-2 text-xs font-bold ${percent < 0 ? 'bg-rose-500/10 text-rose-500' : 'bg-emerald-500/10 text-emerald-600'}`}>{percent > 0 ? '+' : ''}{percent}%</button>)}<button type="button" onClick={() => adjustPriceAnchor(Number(priceChangePercent) || 0)} className="rounded-lg border border-amber-400 px-3 py-2 text-xs font-bold text-amber-600">Apply {Number(priceChangePercent) || 0}%</button><input type="number" min="-10" max="30" step="1" value={priceChangePercent} onChange={(e) => setPriceChangePercent(e.target.value)} className="w-20 rounded-lg border border-slate-200 bg-white px-2 py-2 text-xs outline-none dark:border-slate-700 dark:bg-slate-900" aria-label="Custom percentage adjustment" /></div>
           <div className="space-y-2 border-t border-slate-200 pt-4 dark:border-slate-800"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Current overrides</h3>{overrides.map((item) => <div key={item.assetCode} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-slate-50 p-3 dark:bg-slate-950"><span className="font-semibold text-slate-900 dark:text-white">{item.assetCode}</span><span className="text-sm text-slate-600 dark:text-slate-300">${Number(item.price).toLocaleString('en-US', { maximumFractionDigits: 8 })}</span><button disabled={busy} onClick={() => void clearPrice(item.assetCode)} className="text-xs font-semibold text-rose-500 disabled:opacity-50">Restore market price</button></div>)}{overrides.length === 0 && <p className="text-sm text-slate-500">No per-user price overrides.</p>}</div>
         </div> : tab === 'balances' ? <div className={`${panel} space-y-5`}>
           <div><h2 className="text-lg font-bold text-slate-900 dark:text-white">Set user available balance</h2><p className="mt-1 text-sm text-slate-500">Set the selected user's available amount for an asset. Locked funds stay reserved. Every change is written to wallet activity.</p></div>

@@ -32,6 +32,8 @@ const listeners = new Set<Listener>()
 
 const tickers = new Map<string, Ticker>()
 let userPriceOverrides: Record<string, number> = {}
+let userPriceAnchors: Record<string, number> = {}
+let overridePositions: Record<string, number> = {}
 let ws: WebSocket | null = null
 let simTimer: number | null = null
 let reconnectTimer: number | null = null
@@ -80,10 +82,19 @@ export function applyUserPriceOverrides(overrides: Record<string, number>) {
       TRACKED_MARKETS.some((market) => market.symbol === symbol) && Number.isFinite(price) && price > 0,
     ),
   )
+  userPriceAnchors = { ...userPriceOverrides }
+  overridePositions = { ...userPriceOverrides }
   tickers.forEach((ticker) => {
-    ticker.prevPrice = ticker.price
-    ticker.price = userPriceOverrides[ticker.symbol] ?? ticker.marketPrice
-    ticker.change = ((ticker.price - ticker.open) / ticker.open) * 100
+    const anchor = userPriceAnchors[ticker.symbol]
+    if (anchor) {
+      ticker.prevPrice = ticker.price
+      ticker.price = anchor
+      ticker.marketPrice = anchor
+      ticker.change = ((anchor - ticker.open) / ticker.open) * 100
+    } else {
+      ticker.prevPrice = ticker.price
+      ticker.price = ticker.marketPrice
+    }
     ticker.lastUpdate = Date.now()
   })
   emit()
@@ -101,12 +112,32 @@ function emit() {
 function applyPrice(symbol: string, price: number, prev?: number) {
   const t = tickers.get(symbol)
   if (!t || !Number.isFinite(price) || price <= 0) return
-  t.prevPrice = prev ?? t.price
-  t.marketPrice = price
-  t.price = userPriceOverrides[symbol] ?? price
-  t.high = Math.max(t.high, price)
-  t.low = Math.min(t.low, price)
-  t.change = ((price - t.open) / t.open) * 100
+
+  const anchor = userPriceAnchors[symbol]
+  if (anchor) {
+    const current = overridePositions[symbol] ?? anchor
+    const floor = anchor * 0.90
+    const ceiling = anchor * 1.30
+    const distanceFromAnchor = (current - anchor) / anchor
+    const meanPull = -distanceFromAnchor * 0.0025
+    const randomMove = (Math.random() - 0.5) * 0.004
+    const next = Math.max(floor, Math.min(ceiling, current * (1 + meanPull + randomMove)))
+
+    t.prevPrice = prev ?? t.price
+    t.marketPrice = price
+    t.price = next
+    overridePositions[symbol] = next
+    t.high = Math.max(t.high, next)
+    t.low = Math.min(t.low, next)
+  } else {
+    t.prevPrice = prev ?? t.price
+    t.marketPrice = price
+    t.price = price
+    t.high = Math.max(t.high, price)
+    t.low = Math.min(t.low, price)
+  }
+
+  t.change = ((t.price - t.open) / t.open) * 100
   t.lastUpdate = Date.now()
 }
 
